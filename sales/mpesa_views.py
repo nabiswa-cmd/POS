@@ -1,6 +1,7 @@
-"""Public callback endpoints for Safaricom (no login, no CSRF: Safaricom cannot do either). The only
-protection is the long random secret in the address (MPESA_CALLBACK_SECRET) plus the strict parsing in
-mpesa_rules; do not publish the address. These must be reachable on a public HTTPS address (see README).
+"""Public callback endpoints for Safaricom (no login, no CSRF: Safaricom cannot do either). There is no
+source-IP check: a call is trusted by the long random secret in the address (MPESA_CALLBACK_SECRET), the
+BusinessShortCode on a payment and the strict parsing in mpesa_rules; do not publish the address.
+These must be reachable on a public HTTPS address (see README).
 Safaricom is always answered "accepted" for well-formed calls so it does not retry forever; money is
 recorded exactly once because of the database's unique receipt code."""
 import hmac
@@ -12,8 +13,6 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from core import integration_settings
-from core import audit
-
 from . import mpesa_rules as rules
 from . import mpesa_services as svc
 from . import mpesa_relay as mpesa_relay_log
@@ -47,14 +46,15 @@ def _source_ip(request):
     return request.META.get("REMOTE_ADDR") or ""
 
 
-def _check_ip(request):
+def _verify_shortcode(payload):
+    """Accept the configured store/till shortcodes and reject a payment for another shortcode."""
     cfg = integration_settings.mpesa()
-    nets = rules.parse_ip_list(cfg.get("ALLOWED_IPS", ""))
-    ip = _source_ip(request)
-    if not rules.ip_allowed(ip, nets):
-        audit.record("mpesa.callback_blocked", object_type="mpesa", reason="Source IP is not allowed",
-                     new={"ip": ip})
-        raise Http404()
+    parsed = rules.parse_c2b(payload)
+    allowed = {str(cfg.get("SHORTCODE") or "").strip(), str(cfg.get("TILL_NUMBER") or "").strip()}
+    allowed.discard("")
+    if allowed and parsed["shortcode"] and parsed["shortcode"] not in allowed:
+        raise rules.MpesaError("Message came for another shortcode.")
+    return parsed
 
 
 @csrf_exempt
@@ -64,7 +64,6 @@ def root_c2b_callback(request):
         return redirect("app", mode="manager")
     if request.method != "POST":
         return JsonResponse({"detail": "Method not allowed"}, status=405, headers={"Allow": "GET, HEAD, POST"})
-    _check_ip(request)
     try:
         payload = _payload(request)
     except rules.MpesaError:
@@ -75,12 +74,7 @@ def root_c2b_callback(request):
     if not payload.get("TransID") or not payload.get("TransAmount"):
         return JsonResponse(ACK)
     try:
-        cfg = integration_settings.mpesa()
-        parsed = rules.parse_c2b(payload)
-        allowed = {str(cfg.get("TILL_NUMBER") or "").strip(), str(cfg.get("SHORTCODE") or "").strip()}
-        allowed.discard("")
-        if allowed and parsed["shortcode"] and parsed["shortcode"] not in allowed:
-            raise rules.MpesaError("Message came for another shortcode.")
+        _verify_shortcode(payload)
         svc.record_c2b(payload)
     except rules.MpesaError:
         mpesa_relay_log.log_callback("c2b", payload, _source_ip(request), "error")
@@ -93,7 +87,6 @@ def root_c2b_callback(request):
 @require_POST
 def c2b_validate(request, secret):
     _check(secret)
-    _check_ip(request)
     return JsonResponse(ACK)          # we accept every payment to the till; matching happens at the counter
 
 
@@ -101,10 +94,10 @@ def c2b_validate(request, secret):
 @require_POST
 def c2b_confirm(request, secret):
     _check(secret)
-    _check_ip(request)
     payload = None
     try:
         payload = _payload(request)
+        _verify_shortcode(payload)
         svc.record_c2b(payload)
     except rules.MpesaError:
         return JsonResponse({"ResultCode": 1, "ResultDesc": "Rejected"}, status=400)
@@ -116,7 +109,6 @@ def c2b_confirm(request, secret):
 @require_POST
 def stk_result(request, secret):
     _check(secret)
-    _check_ip(request)
     payload = None
     try:
         payload = _payload(request)
@@ -134,7 +126,6 @@ def stk_result(request, secret):
 def status_result(request, secret):
     """Safaricom's answer to a customer-name lookup."""
     _check(secret)
-    _check_ip(request)
     try:
         svc.record_status_result(_payload(request))
     except rules.MpesaError:
@@ -146,7 +137,6 @@ def status_result(request, secret):
 @require_POST
 def status_timeout(request, secret):
     _check(secret)
-    _check_ip(request)
     return JsonResponse(ACK)          # the lookup did not happen; the name stays blank
 
 

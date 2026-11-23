@@ -1,4 +1,4 @@
-"""Phase 4C: callback protection (address allow-list), the offline relay, database protection, the refunds screen."""
+"""Phase 4C: callback protection (secret + shortcode), the offline relay, database protection, the refunds screen."""
 import json
 from datetime import timedelta
 from decimal import Decimal as D
@@ -15,7 +15,6 @@ from core import db_hardening
 from core.models import AuditLog
 
 from . import mpesa_relay as relay
-from . import mpesa_rules as rules
 from . import mpesa_services as ms
 from . import refund_report
 from .models import MpesaCallbackLog, MpesaRelayCursor, MpesaStkRequest, MpesaTransaction, Refund, Sale
@@ -44,41 +43,41 @@ class FakeOnlineServer:
         return {"ok": True, "records": [r for r in self.records if r["id"] > after_id]}
 
 
-@override_settings(MPESA={**CFG, "ALLOWED_IPS": "196.201.214.200, 10.1.0.0/16"})
-class AllowListTests(SalesCase):
-    def test_a_caller_outside_the_list_gets_404_and_nothing_is_recorded(self):
-        self.assertEqual(post("c2b/confirm", c2b()).status_code, 404)           # the test client calls from 127.0.0.1
-        self.assertEqual((MpesaTransaction.objects.count(), MpesaCallbackLog.objects.count()), (0, 0))
-        self.assertTrue(AuditLog.objects.filter(action="mpesa.callback_blocked").exists())
+SHOP = {**CFG, "SHORTCODE": "4348331", "TILL_NUMBER": "3453945"}
 
-    def test_addresses_and_ranges_on_the_list_are_accepted(self):
-        self.assertEqual(post("c2b/confirm", c2b("RLYALLOW01"), REMOTE_ADDR="196.201.214.200").status_code, 200)
-        self.assertEqual(post("c2b/confirm", c2b("RLYALLOW02"), REMOTE_ADDR="10.1.77.8").status_code, 200)
-        self.assertEqual(MpesaTransaction.objects.count(), 2)
 
-    def test_validation_endpoint_is_protected_too(self):
-        self.assertEqual(post("c2b/validate", c2b()).status_code, 404)
-        self.assertEqual(post("c2b/validate", c2b(), REMOTE_ADDR="196.201.214.200").status_code, 200)
+def till_payment(trans_id, shortcode):
+    payload = c2b(trans_id)
+    payload["TransactionType"] = "Buy Goods"
+    payload["BusinessShortCode"] = shortcode
+    return payload
 
-    def test_the_secret_is_still_required_from_an_allowed_address(self):
-        self.assertEqual(post("c2b/confirm", c2b(), secret="nope", REMOTE_ADDR="196.201.214.200").status_code, 404)
 
-    def test_forwarded_header_is_ignored_unless_the_proxy_is_trusted(self):
-        r = post("c2b/confirm", c2b(), HTTP_X_FORWARDED_FOR="196.201.214.200")
-        self.assertEqual(r.status_code, 404)
+@override_settings(MPESA={**SHOP, "ALLOWED_IPS": "196.201.214.200"})
+class ShortcodeNotIpTests(SalesCase):
+    """Callbacks are trusted by the secret and shortcode, not a caller IP allow-list."""
 
-    def test_behind_our_proxy_the_last_forwarded_address_counts(self):
-        with override_settings(MPESA={**CFG, "ALLOWED_IPS": "196.201.214.200", "TRUST_PROXY": True}):
-            ok = post("c2b/confirm", c2b("RLYPROXY01"), HTTP_X_FORWARDED_FOR="9.9.9.9, 196.201.214.200")
-            forged = post("c2b/confirm", c2b("RLYPROXY02"), HTTP_X_FORWARDED_FOR="196.201.214.200, 6.6.6.6")
-        self.assertEqual((ok.status_code, forged.status_code), (200, 404))
-        self.assertEqual(list(MpesaTransaction.objects.values_list("trans_id", flat=True)), ["RLYPROXY01"])
+    def test_any_source_address_is_accepted_even_if_an_old_ip_list_is_still_set(self):
+        response = post("c2b/confirm", till_payment("RLYANYIP01", "4348331"), REMOTE_ADDR="8.8.8.8")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(MpesaTransaction.objects.count(), 1)
+        self.assertFalse(AuditLog.objects.filter(action="mpesa.callback_blocked").exists())
 
-    def test_a_typo_in_the_list_fails_loudly_instead_of_allowing_everyone(self):
-        with override_settings(MPESA={**CFG, "ALLOWED_IPS": "196.201.214.2OO"}):
-            with self.assertRaises(rules.MpesaError):
-                post("c2b/confirm", c2b(), REMOTE_ADDR="196.201.214.200")
+    def test_validation_and_other_endpoints_are_not_ip_restricted(self):
+        self.assertEqual(post("c2b/validate", c2b(), REMOTE_ADDR="8.8.8.8").status_code, 200)
+
+    def test_store_and_till_shortcodes_are_accepted(self):
+        self.assertEqual(post("c2b/confirm", till_payment("RLYSTORE01", "4348331")).status_code, 200)
+        self.assertEqual(post("c2b/confirm", till_payment("RLYTILL001", "3453945")).status_code, 200)
+
+    def test_another_shortcode_is_rejected_and_not_recorded(self):
+        response = post("c2b/confirm", till_payment("RLYOTHER01", "999999"))
+        self.assertEqual(response.status_code, 400)
         self.assertEqual(MpesaTransaction.objects.count(), 0)
+
+    def test_the_secret_is_still_required(self):
+        response = post("c2b/confirm", till_payment("RLYNOSEC01", "4348331"), secret="nope")
+        self.assertEqual(response.status_code, 404)
 
 
 @override_settings(MPESA={**CFG, "RELAY_TOKEN": TOKEN})
