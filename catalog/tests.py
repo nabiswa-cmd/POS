@@ -71,6 +71,14 @@ class CodeTests(CatalogCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["items"][0]["code"], "6001234567890")
 
+    def test_product_search_matches_a_single_character(self):
+        self.client.force_login(self.cashier)
+        response = self.client.get("/api/catalog/search/", {"q": "J"})
+        self.assertEqual(response.status_code, 200)
+        item = response.json()["items"][0]
+        self.assertEqual(item["product_id"], self.product.pk)
+        self.assertIn("image", item)
+
     def test_product_browse_is_paginated_without_a_search_query(self):
         for i in range(21):
             make_product(f"Browse {i:02}", f"BROWSE-{i:02}")

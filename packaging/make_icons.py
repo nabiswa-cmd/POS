@@ -1,51 +1,42 @@
-"""Builds every logo file the POS needs from ONE source image (packaging/winePOSlogo.png, transparent background).
+"""Builds every logo file the POS needs from ONE transparent, mark-only source image (packaging/winePOSlogo.png).
 
-    python packaging/make_icons.py                 (needs Pillow and numpy; run it from the project folder)
+    python packaging/make_icons.py                 (needs Pillow; run it from the project folder)
 
 Writes
   packaging/winespos.ico, wizard_large.bmp, wizard_small.bmp     the .exe / shortcut / installer images
-  core/static/core/logo.png, logo-mark.png                       the logo on the sign-in screens and the header
+  core/static/core/logo.png, logo-mark.png, receipt-logo.png     the logo on sign-in, headers and receipts
   core/static/core/favicon.ico, apple-touch-icon.png             browser tab icons
   core/static/core/icons/icon-<size>.png                         the window / taskbar icons (loaded by desktop/launcher.py)
 and copies the web files into staticfiles/core/ as well (that folder is what the server and the installer ship).
 
 Every size sits on a white tile so the logo stays solid and visible on any taskbar or wallpaper (the maroon "WINE"
-would vanish on a dark background otherwise). Small sizes (16-48 px) show the swirl-and-arrow MARK alone, because words
-cannot be read at taskbar size; large sizes (64-256 px) show the FULL logo.
+would vanish on a dark background otherwise). All sizes use the supplied standalone mark.
 """
 import io
 import shutil
 import struct
 from pathlib import Path
 
-import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "packaging" / "winePOSlogo.png"
-SIZES = [16, 24, 32, 48, 64, 128, 192, 256, 512]
+SIZES = [16, 24, 32, 48, 64, 128, 256]
+WEB_SIZES = SIZES + [192, 512]
 SMALL = {16, 24, 32, 48}          # mark only
 WEB = ROOT / "core" / "static" / "core"
 SERVED = ROOT / "staticfiles" / "core"
 
 
 def alpha_box(img, thr=30):
-    ys, xs = np.where(np.array(img)[..., 3] > thr)
-    return xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+    alpha = img.getchannel("A").point(lambda value: 255 if value > thr else 0)
+    return alpha.getbbox()
 
 
 def trim(img, pad=0):
     x0, y0, x1, y1 = alpha_box(img)
     box = (max(0, x0 - pad), max(0, y0 - pad), min(img.width, x1 + pad), min(img.height, y1 + pad))
     return img.crop(box)
-
-
-def split_mark(full):
-    """The swirl and arrow are the top block; the first fully empty row below them ends it."""
-    alpha = np.array(full)[..., 3] > 40
-    rows = alpha.any(axis=1)
-    end = next(y for y in range(1, len(rows)) if not rows[y])
-    return trim(full.crop((0, 0, full.width, end)))
 
 
 def resize(img, size):
@@ -85,9 +76,10 @@ def icon_frame(size, full, mark):
 # --- .ico writer: classic BMP entries for every size but 256, which is PNG (what Windows itself does). -------------
 def _dib(img):
     w, h = img.size
-    bgra = np.array(img.convert("RGBA"))[..., [2, 1, 0, 3]][::-1]            # bottom-up rows, BGRA order
     mask = b"\x00" * (((w + 31) // 32 * 4) * h)                              # alpha does the masking
-    pixels = bgra.tobytes()
+    bgra = img.convert("RGBA").tobytes("raw", "BGRA")
+    stride = w * 4
+    pixels = b"".join(bgra[y * stride:(y + 1) * stride] for y in range(h - 1, -1, -1))
     return struct.pack("<IiiHHIIiiII", 40, w, h * 2, 1, 32, 0, len(pixels) + len(mask), 0, 0, 0, 0) + pixels + mask
 
 
@@ -112,8 +104,8 @@ def write_ico(path, frames):
 def main():
     src = Image.open(SOURCE).convert("RGBA")
     full = trim(src, pad=4)
-    mark = split_mark(trim(src))
-    frames = {s: icon_frame(s, full, mark) for s in SIZES}
+    mark = full
+    frames = {s: icon_frame(s, full, mark) for s in WEB_SIZES}
 
     (WEB / "icons").mkdir(parents=True, exist_ok=True)
     full.save(WEB / "logo.png")
@@ -121,6 +113,7 @@ def main():
     marked = Image.new("RGBA", (mark.width + 2 * pad, mark.height + 2 * pad), (0, 0, 0, 0))
     marked.alpha_composite(mark, (pad, pad))
     marked.save(WEB / "logo-mark.png")
+    marked.save(WEB / "receipt-logo.png")
     for s, img in frames.items():
         img.save(WEB / "icons" / f"icon-{s}.png")
     write_ico(WEB / "favicon.ico", [frames[16], frames[32], frames[48]])
@@ -139,7 +132,7 @@ def main():
     small.convert("RGB").save(ROOT / "packaging" / "wizard_small.bmp")
 
     # The server and the installer ship staticfiles/, so keep the served copy in step.
-    for name in ("logo.png", "logo-mark.png", "favicon.ico", "apple-touch-icon.png"):
+    for name in ("logo.png", "logo-mark.png", "receipt-logo.png", "favicon.ico", "apple-touch-icon.png"):
         shutil.copy2(WEB / name, SERVED / name)
     shutil.copytree(WEB / "icons", SERVED / "icons", dirs_exist_ok=True)
     print("Logo files written.")

@@ -1,12 +1,12 @@
 /* Glass skin for the Django admin (managers only). Square corners. */
-@import url("theme.css");
-:root,html[data-theme]{--primary:#8f1a19;--secondary:#171717;--accent:var(--muted);--primary-fg:#fff;
+@import url("theme.css?v=20261204");
+:root,html[data-theme]{--primary:var(--wine);--secondary:#171717;--accent:var(--muted);--primary-fg:#fff;
   --body-fg:var(--text);--body-bg:transparent;--body-quiet-color:var(--muted);--header-color:var(--text);--header-branding-color:var(--text);
   --header-bg:var(--glass);--header-link-color:var(--text);--breadcrumbs-fg:var(--muted);--breadcrumbs-link-fg:var(--text);--breadcrumbs-bg:var(--th);
   --link-fg:var(--link);--link-hover-color:var(--link-hi);--link-selected-fg:var(--link);--hairline-color:var(--line);--border-color:var(--line);
   --darkened-bg:var(--th);--selected-bg:var(--nav-on);--selected-row:var(--nav-on);
-  --button-fg:#fff;--button-bg:#8f1a19;--button-hover-bg:#a82120;--default-button-bg:#8f1a19;--default-button-hover-bg:#a82120;
-  --close-button-bg:#555;--close-button-hover-bg:#777;--object-tools-fg:#fff;--object-tools-bg:#8f1a19;--object-tools-hover-bg:#a82120;
+  --button-fg:var(--btn-fg);--button-bg:var(--btn);--button-hover-bg:var(--btn-hi);--default-button-bg:var(--btn);--default-button-hover-bg:var(--btn-hi);
+  --close-button-bg:#555;--close-button-hover-bg:#777;--object-tools-fg:var(--btn-fg);--object-tools-bg:var(--btn);--object-tools-hover-bg:var(--btn-hi);
   --error-fg:var(--bad)}
 body{font-family:var(--sans)}
 #header{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom:1px solid var(--line)}
@@ -20,6 +20,16 @@ input[type=text],input[type=password],input[type=number],input[type=email],input
 #nav-sidebar .admin-nav-mode{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:40px;margin:4px 0 8px;padding:8px 10px;
   color:var(--text);background:var(--ghost);border:1px solid var(--line-strong);text-align:left;text-transform:none;letter-spacing:0}
 #nav-sidebar .admin-nav-mode-icon{flex:0 0 20px;text-align:center;font-size:20px;line-height:1}
+#nav-sidebar .module.admin-nav-collapsed tbody tr,
+#nav-sidebar .module.admin-nav-collapsed table>tr{display:none}
+#nav-sidebar .module caption .admin-nav-section-toggle{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
+  width:30px;height:30px;margin-right:4px;padding:0;color:var(--muted);background:transparent;border:0;cursor:pointer}
+#nav-sidebar .module caption .admin-nav-section-toggle::after{display:none}
+#nav-sidebar .module caption .admin-nav-section-toggle:hover{color:var(--text);background:var(--hover)}
+#nav-sidebar .module caption .admin-nav-section-toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:1px}
+#nav-sidebar .admin-nav-section-chevron{width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;
+  transform:rotate(45deg);transition:transform .15s ease}
+#nav-sidebar .admin-nav-section-toggle[aria-expanded="true"] .admin-nav-section-chevron{transform:rotate(225deg)}
 #nav-sidebar .admin-nav-entry{display:flex;align-items:center;gap:10px;min-height:40px;padding:7px 8px;text-decoration:none}
 #nav-sidebar .admin-nav-entry-icon{display:inline-flex;flex:0 0 20px;align-items:center;justify-content:center;width:20px;height:20px;color:var(--muted)}
 #nav-sidebar .admin-nav-entry-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}

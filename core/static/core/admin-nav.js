@@ -39,6 +39,38 @@
   }
   Array.prototype.forEach.call(nav.querySelectorAll(".module caption a, .module th[scope='row'] a"), decorate);
 
+  Array.prototype.forEach.call(nav.querySelectorAll(".module"), function (module, index) {
+    var table = module.querySelector("table");
+    var caption = table && table.querySelector("caption");
+    if (!table || !caption) return;
+
+    var heading = caption.querySelector("a.section") || caption.querySelector("a");
+    var sectionName = heading ? heading.textContent.trim() : "Navigation";
+    var expanded = false;
+    var content = table.tBodies.length ? table.tBodies[0] : table;
+    if (!content.id) content.id = "admin-nav-items-" + index;
+
+    var toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "admin-nav-section-toggle";
+    toggle.setAttribute("aria-controls", content.id);
+    toggle.innerHTML = '<span class="admin-nav-section-chevron" aria-hidden="true"></span>';
+    caption.insertBefore(toggle, caption.firstChild);
+
+    function paint(isExpanded) {
+      module.classList.toggle("admin-nav-collapsed", !isExpanded);
+      toggle.setAttribute("aria-expanded", isExpanded ? "true" : "false");
+      var accessibleLabel = (isExpanded ? "Collapse " : "Expand ") + sectionName + " section";
+      toggle.setAttribute("aria-label", accessibleLabel);
+      toggle.setAttribute("title", accessibleLabel);
+    }
+
+    toggle.addEventListener("click", function () {
+      paint(module.classList.contains("admin-nav-collapsed"));
+    });
+    paint(expanded);
+  });
+
   var button = document.createElement("button");
   button.type = "button";
   button.className = "admin-nav-mode";

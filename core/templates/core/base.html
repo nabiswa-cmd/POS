@@ -9,23 +9,23 @@
 <link rel="apple-touch-icon" href="{% static 'core/apple-touch-icon.png' %}">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#321516">
-<link rel="stylesheet" href="{% static 'core/theme.css' %}?v=7">
+<link rel="stylesheet" href="{% static 'core/theme.css' %}?v=20261204">
 <script src="{% static 'core/theme.js' %}"></script>
-<link rel="stylesheet" href="{% static 'core/posloader.css' %}">
-<script src="{% static 'core/posloader.js' %}"></script>
+<link rel="stylesheet" href="{% static 'core/posloader.css' %}?v=20261202">
+<script src="{% static 'core/posloader.js' %}?v=20261203"></script>
 <script src="{% static 'core/pwa.js' %}" defer></script>
 {% block head %}{% endblock %}
 </head>
 <body class="has-shell">
 <header>
-  <a class="brand" href="/manage/" accesskey="h" aria-label="Wine POS home"><img class="brand-mark" src="{% static 'core/logo-mark.png' %}" alt=""><span class="brand-text"><b>WINE</b> <i>POS</i></span></a>
+  <a class="brand" href="/manage/" accesskey="h" aria-label="Manager home"><img class="brand-mark" src="{% static 'core/logo-mark.png' %}?v=20261201" alt="POS logo"></a>
   {% if "products.view" in perms %}<form class="hsearch" action="/manage/products/" method="get" role="search"><input type="search" name="q" data-header-search placeholder="Search products ( / )" aria-label="Search products" autocomplete="off"></form>{% endif %}
   <span class="who"><span class="staff-name">{{ staff_name }} &middot;</span><a href="#" id="logout-link">Log out</a></span>
   <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to light mode" title="Switch to light mode"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg></button>
 </header>
 <nav class="sidebar" id="workspace-nav" aria-label="Main navigation">
   <div class="sidebar-head">
-    <a class="sidebar-brand" href="/manage/" aria-label="Wine POS home"><img src="{% static 'core/logo-mark.png' %}" alt=""><span><b>WINE</b> <i>POS</i></span></a>
+    <a class="sidebar-brand" href="/manage/" aria-label="Manager home"><img src="{% static 'core/logo-mark.png' %}?v=20261201" alt="POS logo"></a>
     <button type="button" class="nav-close" id="nav-close" aria-label="Close navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <a class="nav{% if home_on %} on{% endif %}" href="/manage/"{% if home_on %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.home }}"/></svg><span class="label">Home</span></a>

@@ -73,6 +73,16 @@ class SellPageTests(ScreenCase):
         self.assertIn("pos-more-grid", html)
         self.assertIn("Enable unrestricted selling", html)
 
+    def test_quick_sell_tab_has_live_search_products_and_shared_sale_controls(self):
+        html = self.c.get("/pos/sell/").content.decode()
+        for marker in ('id="quick-tab"', 'id="quick-search"', 'id="quick-products"',
+                       'id="quick-cart-host"', 'id="quick-more"', 'data-act="payment"'):
+            self.assertIn(marker, html)
+        self.assertIn("function queryQuick(reset, done)", html)
+        self.assertIn('"/api/catalog/search/?q="', html)
+        self.assertIn('role="tabpanel" aria-labelledby="quick-tab"', html)
+        self.assertIn('if (e.key === "Tab" && !e.shiftKey && !topDialog())', html)
+
     def test_more_actions_bind_click_handlers_to_the_dialog_dom(self):
         html = self.c.get("/pos/sell/").content.decode()
         self.assertIn('d.root.querySelectorAll("[data-more-action]")', html)

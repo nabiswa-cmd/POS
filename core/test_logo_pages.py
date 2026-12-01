@@ -11,6 +11,7 @@ class LogoPageTests(BaseCase):
             page = self.client.get(f"/app/{mode}/")
             self.assertContains(page, 'class="auth-logo"')
             self.assertContains(page, "core/logo-mark.png")
+            self.assertNotContains(page, '<span class="brand-text">')
             self.assertNotContains(page, "core/logo.png")
             self.assertContains(page, "core/favicon.ico")
 
@@ -34,6 +35,7 @@ class LogoPageTests(BaseCase):
         self.assertContains(page, "core/logo-mark.png")
         self.assertContains(page, "core/favicon.ico")
         self.assertContains(page, 'class="sidebar-brand"')
+        self.assertNotContains(page, '<span class="brand-text">')
         self.assertContains(page, 'id="nav-close"')
 
     def test_mobile_quick_nav_marks_the_current_products_or_stock_section(self):
@@ -64,5 +66,6 @@ class LogoPageTests(BaseCase):
         self.client.force_login(self.manager)
         page = self.client.get("/admin/")
         self.assertContains(page, "core/logo-mark.png")
+        self.assertNotContains(page, "Wines &amp; Spirits POS: Manager Admin")
         self.assertContains(page, "core/favicon.ico")
         self.assertContains(page, "core/admin-nav.js")

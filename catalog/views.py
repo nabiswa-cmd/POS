@@ -618,8 +618,6 @@ def api_search(request):
         return JsonResponse({"ok": False, "error": "Invalid product-list offset."}, status=400)
     if not q and request.GET.get("browse") != "1":
         return JsonResponse({"ok": True, "items": [], "has_more": False, "next_offset": offset})
-    if q and len(q) < 2:
-        return JsonResponse({"ok": True, "items": [], "has_more": False, "next_offset": offset})
     qs = Product.objects.filter(active=True)
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(brand__name__icontains=q) | Q(sku__icontains=q.upper())

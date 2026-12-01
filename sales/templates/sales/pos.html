@@ -9,19 +9,19 @@
 <link rel="apple-touch-icon" href="{% static 'core/apple-touch-icon.png' %}">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#321516">
-<link rel="stylesheet" href="{% static 'core/theme.css' %}?v=6">
+<link rel="stylesheet" href="{% static 'core/theme.css' %}?v=20261204">
 <script src="{% static 'core/theme.js' %}"></script>
-<link rel="stylesheet" href="{% static 'core/posloader.css' %}">
-<script src="{% static 'core/posloader.js' %}"></script>
+<link rel="stylesheet" href="{% static 'core/posloader.css' %}?v=20261202">
+<script src="{% static 'core/posloader.js' %}?v=20261203"></script>
 <script src="{% static 'core/camscan.js' %}"></script>
 <script src="{% static 'core/pwa.js' %}" defer></script>
 <script>PosLoader.watch({ overlayDelay: 900 });   /* little cap in clicked buttons; big cap if a keyboard action is slow */</script>
 <style>
   .bar-mark{display:block;height:30px;width:auto;flex:0 0 auto}
   body.pos{min-height:100vh;display:flex;flex-direction:column;overflow:hidden;height:100vh}
-  .bar{display:flex;gap:18px;align-items:center;padding:8px 18px;background-color:#14171a;background-image:var(--grad-header);border-bottom:1px solid var(--border);
-    font-size:13px;color:#b9b4ab}
-  .bar b{color:#ece8e1} .bar .grow{flex:1}
+  .bar{display:flex;gap:18px;align-items:center;padding:8px 18px;background-color:var(--surface-nav);background-image:var(--grad-header);border-bottom:1px solid var(--border);
+    font-size:13px;color:var(--muted)}
+  .bar b{color:var(--text)} .bar .grow{flex:1}
   .pill{display:inline-block;padding:2px 9px;border:1px solid var(--line-strong);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
   .pill.owner{border-color:var(--ok);color:var(--ok)} .pill.bad{border-color:var(--bad);color:var(--bad)}
   .work{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;padding:14px 18px;min-height:0}
@@ -143,12 +143,57 @@
   .browse-mode #sr-list li{border:1px solid var(--line);border-radius:4px}
   .pos-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .pos-more-grid button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:52px;text-align:left;text-transform:none;letter-spacing:0}
+  .pos-tabs{display:flex;gap:8px;padding:8px 18px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+  .pos-tabs button{min-height:40px;padding:8px 16px;margin:0;background:transparent;color:var(--muted);border:0;border-bottom:2px solid transparent;letter-spacing:.04em}
+  .pos-tabs button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--focus-ring)}
+  .pos-tabs button:hover{color:var(--text);background:var(--ghost-hi)}
+  #standard-view{display:flex;flex:1;min-height:0;flex-direction:column;gap:10px}
+  #standard-view #cartpanel{display:flex;flex:1;min-height:0;flex-direction:column}
+  #standard-view #cartbox{flex:1}
+  #quick-view{display:none;flex:1;min-height:0;flex-direction:column;gap:10px}
+  #quick-search{flex:0 0 auto;min-height:48px;font-size:19px;padding:12px 14px}
+  #quick-products{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;overflow:auto;align-content:start;min-height:0;padding:2px}
+  .quick-product{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;min-height:190px;padding:8px;text-align:left;text-transform:none;letter-spacing:0;color:var(--text);background:var(--glass);border:1px solid var(--line)}
+  .quick-product:hover,.quick-product:focus-visible{background:var(--glass-hi);border-color:var(--focus-ring)}
+  .quick-product img{width:100%;height:100px;object-fit:contain;background:#fff;border:1px solid var(--line)}
+  .quick-product .qp-name{font-weight:600;line-height:1.25}
+  .quick-product .qp-meta{display:flex;justify-content:space-between;gap:6px;color:var(--muted);font-size:12px}
+  .quick-product .qp-price{color:var(--accent);font-weight:700}
+  img.search-thumb{width:44px;height:44px;object-fit:contain;flex:0 0 auto;background:#fff;border:1px solid var(--line)}
+  .search-product{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+  .search-product>span{min-width:0}
+  #quick-more{align-self:center}
+  #quick-cart-host{display:none}
+  .quick-mode .left>#standard-view{display:none}
+  .quick-mode .left>#quick-view{display:flex}
+  .quick-mode #quick-cart-host{display:flex;flex-direction:column;flex:1;min-height:140px}
+  .quick-cart-label{margin-bottom:6px;color:var(--muted);font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+  .quick-mode #quick-cart-host #cartpanel{display:flex;flex:1;min-height:0;flex-direction:column}
+  .quick-mode #quick-cart-host #cartbox{flex:1;min-height:0}
+  @media (min-width:901px){
+    .quick-mode .work{grid-template-columns:minmax(0,1fr) 380px}
+    .quick-mode .right{overflow:auto}
+  }
+  @media (max-width:900px){
+    .pos-tabs{padding:6px 12px 0}
+    .work{flex:1}
+    .quick-mode .left{min-height:48vh}
+    .quick-mode #quick-products{max-height:58vh}
+    .quick-mode .right{order:0}
+    .quick-mode #quick-cart-host{min-height:220px}
+  }
+  @media (max-width:600px){
+    #quick-products{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .quick-product{min-height:170px;padding:7px}
+    .quick-product img{height:88px}
+    .quick-mode .right>#quick-cart-host,.quick-mode .right>#totals,.quick-mode .right>.panel,.quick-mode .right>.hints{grid-column:1/-1}
+  }
   @media (max-width:600px){.pos-more-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body class="pos" data-till="{{ till_number }}">
 <div class="bar">
-  <img class="bar-mark" src="{% static 'core/logo-mark.png' %}" alt="Wine POS">
+  <img class="bar-mark" src="{% static 'core/logo-mark.png' %}?v=20261201" alt="POS logo">
   <span><b id="shop">{{ shop_name }}</b></span>
   <span>Till <b id="till">-</b></span>
   <span>Cashier <b id="cashier">-</b></span>
@@ -164,18 +209,34 @@
   <span><kbd id="helpkey">F1</kbd> Help</span>
 </div>
 
+<nav class="pos-tabs" role="tablist" aria-label="Point of sale mode">
+  <button type="button" id="standard-tab" role="tab" aria-controls="standard-view" aria-selected="true">Point of sale</button>
+  <button type="button" id="quick-tab" role="tab" aria-controls="quick-view" aria-selected="false">Quick sell</button>
+</nav>
+
 <div class="work">
   <div class="left">
-    <div class="scanrow">
-      <input id="scan" autofocus autocomplete="off" spellcheck="false" aria-label="Scan or type a product code. Use 3*code for a quantity."
-             placeholder="Scan barcode, or type a code (3*code for quantity)">
-      <button type="button" id="cam-btn" class="ghost cs-btn" hidden>Camera</button>
+    <div id="standard-view" role="tabpanel" aria-labelledby="standard-tab">
+      <div class="scanrow">
+        <input id="scan" autofocus autocomplete="off" spellcheck="false" aria-label="Scan or type a product code. Use 3*code for a quantity."
+               placeholder="Scan barcode, or type a code (3*code for quantity)">
+        <button type="button" id="cam-btn" class="ghost cs-btn" hidden>Camera</button>
+      </div>
+      <div id="msg" role="status" aria-live="polite"></div>
+      <div class="prodrow" id="prodrow" aria-live="polite"></div>
+      <div id="cartpanel"><div class="cartbox" id="cartbox"></div></div>
     </div>
-    <div id="msg" role="status" aria-live="polite"></div>
-    <div class="prodrow" id="prodrow" aria-live="polite"></div>
-    <div class="cartbox" id="cartbox"></div>
+    <section id="quick-view" role="tabpanel" aria-labelledby="quick-tab" aria-label="Quick sell products">
+      <input id="quick-search" type="search" autocomplete="off" spellcheck="false"
+             aria-label="Search or scan products to filter the product list"
+             placeholder="Search products or scan a barcode...">
+      <div id="quick-products" aria-live="polite"></div>
+      <button type="button" id="quick-more" class="ghost" hidden>More products</button>
+      <div id="quick-msg" role="status" aria-live="polite"></div>
+    </section>
   </div>
   <div class="right">
+    <div id="quick-cart-host" aria-label="Current sale"><strong class="quick-cart-label">Current sale</strong></div>
     <div class="panel" id="totals">
       <div class="tot"><span>Items</span><span id="t-count">0</span></div>
       <div class="tot"><span>Subtotal</span><span id="t-sub">0.00</span></div>
@@ -234,7 +295,7 @@
   function fmt(x) { var n = Number(x); if (!isFinite(n)) return "0.00"; return n.toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function say(text, kind) { var m = $("msg"); m.textContent = text || ""; m.className = kind || ""; }
-  function focusScan() { if (!S.stack.length) { $("scan").focus(); } }
+  function focusScan() { if (!S.stack.length) { (document.body.classList.contains("quick-mode") ? $("quick-search") : $("scan")).focus(); } }
   function lockPos() {
     if (!S.cfg || S.busy || S.stack.length) return;
     api("POST", "/api/pos/lock/", {}).then(function (r) {
@@ -279,7 +340,8 @@
       if (!d) lockPos();
       return;
     }
-    if (e.key === "Escape") { e.preventDefault(); if (d) closeDialog(d); else { $("scan").value = ""; } return; }
+    if (e.target && e.target.id === "quick-search" && (e.key === "ArrowDown" || e.key === "ArrowUp")) return;
+    if (e.key === "Escape") { e.preventDefault(); if (d) closeDialog(d); else { (document.body.classList.contains("quick-mode") ? $("quick-search") : $("scan")).value = ""; } return; }
     if (d) {
       if (d.onKey && d.onKey(e)) { return; }
       if (e.key === "Tab") {                                   // keep Tab inside the dialog
@@ -301,6 +363,7 @@
     var name = keyName(e);
     var act = name && S.keymap ? S.keymap[name] : null;
     if (act) { e.preventDefault(); run(act); return; }
+    if (e.target && e.target.id === "quick-search") return;
     if (e.key === "ArrowDown") { e.preventDefault(); moveSel(1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); moveSel(-1); }
     else if (e.key === "Delete") { e.preventDefault(); removeSelected(); }
@@ -323,7 +386,7 @@
   function items() { return (S.cart && S.cart.items) || []; }
   function selItem() { var it = items(); return S.sel >= 0 && S.sel < it.length ? it[S.sel] : null; }
   function moveSel(d) { var n = items().length; if (!n) return; S.sel = Math.max(0, Math.min(n - 1, S.sel + d)); renderCart(); }
-  var LOGO = "{% static 'core/logo-mark.png' %}", LOGO_PRINT = "{% static 'core/receipt-logo.png' %}";
+  var LOGO = "{% static 'core/logo-mark.png' %}?v=20261201", LOGO_PRINT = "{% static 'core/receipt-logo.png' %}?v=20261201";
   /* A product picture, or the POS logo when there is none (or the file is missing). */
   function pic(it, cls) {
     var src = it && it.image ? it.image : "";
@@ -332,7 +395,7 @@
   }
   function renderProduct() {
     var it = selItem(), row = $("prodrow");
-    if (!it) { row.innerHTML = pic(null, "") + '<div><div class="pn">Wine POS</div><div class="ps">The picture of the selected product shows here.</div></div>'; return; }
+    if (!it) { row.innerHTML = pic(null, "") + '<div><div class="pn">Ready to sell</div><div class="ps">Product details appear here after scanning or choosing an item.</div></div>'; return; }
     var sub = [];
     if (it.pack) sub.push(esc(it.pack));
     if (it.selling_unit) sub.push(esc(it.selling_unit));
@@ -584,9 +647,9 @@
     }
     function paint() {
       $("sr-list").innerHTML = results.length ? results.map(function (p, i) {
-        return '<li class="' + (i === idx ? "on" : "") + '"><button type="button" class="search-result" data-result="' + i + '"><span>' + esc(p.name) + (p.brand ? " <small>" + esc(p.brand) + "</small>" : "") +
+        return '<li class="' + (i === idx ? "on" : "") + '"><button type="button" class="search-result" data-result="' + i + '">' + pic(p, "search-thumb") + '<span class="search-product"><span>' + esc(p.name) + (p.brand ? " <small>" + esc(p.brand) + "</small>" : "") +
           (p.code || p.sku ? ' <small>Code: ' + esc(p.code || p.sku) + "</small>" : "") +
-          '</span><span>' + fmt(p.unit_price) + ' &middot; stock ' + p.stock + "</span></button></li>";
+          '</span></span><span>' + fmt(p.unit_price) + ' &middot; stock ' + p.stock + "</span></button></li>";
       }).join("") : "";
       Array.prototype.forEach.call($("sr-list").querySelectorAll("[data-result]"), function (button) {
         button.addEventListener("click", function () { selectResult(Number(button.getAttribute("data-result"))); });
@@ -597,7 +660,7 @@
     function query(reset) {
       var raw = $("sr-q").value.trim(), m = raw.match(/^(\d{1,4})\s*[*x]\s*(.*)$/i), q = m ? m[2] : raw;
       if (reset) { offset = 0; results = []; hasMore = false; loading = false; queryVersion++; }
-      if (q.length === 1) { results = []; hasMore = false; paint(); return; }
+      if (!q) { results = []; hasMore = false; paint(); return; }
       if (!reset && loading) return;
       var version = queryVersion, start = reset ? 0 : offset;
       var browse = browseMode && !q ? "&browse=1" : "";
@@ -1189,16 +1252,107 @@
     }
   }
 
-  var ACTIONS = { help: help, search: search, scan: function () { $("scan").focus(); $("scan").select(); }, quantity: changeQty, hold: hold, retrieve: retrieve,
+  var ACTIONS = { help: help, search: search, scan: function () { var input = document.body.classList.contains("quick-mode") ? $("quick-search") : $("scan"); input.focus(); input.select(); }, quantity: changeQty, hold: hold, retrieve: retrieve,
                   discount: discount, payment: payment, complete: complete, print: printMenu, shift: shiftSummary, approval: approvalMenu, customer: customer,
                   refund: refundMenu, more: moreMenu };
   function run(a) { if (ACTIONS[a]) ACTIONS[a](); }
 
   /* ---------- start-up ---------- */
+  var quickResults = [], quickOffset = 0, quickHasMore = false, quickVersion = 0, quickTimer = null;
+  function paintQuickProducts() {
+    $("quick-products").innerHTML = quickResults.map(function (p) {
+      return '<button type="button" class="quick-product" data-quick-product="' + esc(p.product_id) + '">' +
+        pic(p, "") + '<span class="qp-name">' + esc(p.name) + '</span><span class="qp-meta"><span>' +
+        esc(p.brand || p.sku) + '</span><span class="qp-price">KES ' + fmt(p.unit_price) + '</span></span>' +
+        '<span class="qp-meta"><span>Code ' + esc(p.code || p.sku) + '</span><span>Stock ' + esc(p.stock) + '</span></span></button>';
+    }).join("");
+    $("quick-more").hidden = !quickHasMore;
+  }
+  function queryQuick(reset, done) {
+    var raw = $("quick-search").value.trim(), match = raw.match(/^(\d{1,4})\s*[*x]\s*(.*)$/i);
+    var q = match ? match[2] : raw, quantity = match ? parseInt(match[1], 10) : 1;
+    if (reset) { quickOffset = 0; quickResults = []; quickHasMore = false; }
+    var version = ++quickVersion, offset = reset ? 0 : quickOffset;
+    var url = "/api/catalog/search/?q=" + encodeURIComponent(q) + "&offset=" + offset + (!q ? "&browse=1" : "");
+    api("GET", url).then(function (r) {
+      if (version !== quickVersion) return;
+      if (!r.ok) {
+        $("quick-msg").textContent = r.error || "Could not load products.";
+        $("quick-msg").className = "err";
+        if (done) done([]);
+        return;
+      }
+      quickResults = reset ? r.items : quickResults.concat(r.items);
+      quickOffset = r.next_offset; quickHasMore = r.has_more;
+      $("quick-msg").textContent = quickResults.length ? "" : "No products found.";
+      $("quick-msg").className = "";
+      paintQuickProducts();
+      if (done) done(r.items, raw, quantity);
+    });
+  }
+  function setPosMode(quick) {
+    document.body.classList.toggle("quick-mode", quick);
+    $("quick-tab").setAttribute("aria-selected", quick ? "true" : "false");
+    $("standard-tab").setAttribute("aria-selected", quick ? "false" : "true");
+    var panel = $("cartpanel");
+    (quick ? $("quick-cart-host") : $("standard-view")).appendChild(panel);
+    if (quick) {
+      if (!quickResults.length) queryQuick(true);
+      $("quick-search").focus();
+    } else $("scan").focus();
+  }
+  $("quick-tab").addEventListener("click", function () { setPosMode(true); });
+  $("standard-tab").addEventListener("click", function () { setPosMode(false); });
+  $("quick-search").addEventListener("input", function () {
+    clearTimeout(quickTimer);
+    quickTimer = setTimeout(function () { queryQuick(true); }, 160);
+  });
+  $("quick-search").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    clearTimeout(quickTimer);
+    queryQuick(true, function (results, raw, quantity) {
+      if (!raw || !results.length) return;
+      var code = raw.replace(/^\d{1,4}\s*[*x]\s*/i, "");
+      var exact = results.filter(function (p) {
+        return String(p.code || "").toUpperCase() === code.toUpperCase() ||
+          String(p.sku || "").toUpperCase() === code.toUpperCase();
+      })[0];
+      if (exact) {
+        $("quick-search").value = "";
+        queryQuick(true);
+        addCode(raw);
+      } else if (results.length === 1) {
+        addProduct(results[0], quantity);
+      } else {
+        $("quick-msg").textContent = "Choose a product below, or enter its full barcode.";
+      }
+    });
+  });
+  $("quick-products").addEventListener("click", function (e) {
+    var button = e.target.closest("[data-quick-product]");
+    if (!button) return;
+    var p = quickResults.filter(function (item) { return String(item.product_id) === button.getAttribute("data-quick-product"); })[0];
+    if (p) {
+      addProduct(p, 1);
+      $("quick-search").value = "";
+      queryQuick(true);
+      $("quick-search").focus();
+    }
+  });
+  $("quick-more").addEventListener("click", function () { queryQuick(false); });
   $("scan").addEventListener("keydown", function (e) {
+    if (e.key === "Tab" && !e.shiftKey && !topDialog()) {
+      e.preventDefault();
+      setPosMode(true);
+      return;
+    }
     if (e.key === "Enter") { e.preventDefault(); var v = this.value; this.value = ""; addCode(v); }
   });
-  document.addEventListener("click", function () { focusScan(); });
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("input,textarea,select,button")) return;
+    focusScan();
+  });
   setInterval(function () { $("clock").textContent = new Date().toLocaleTimeString("en-KE", { hour: "2-digit", minute: "2-digit" }); }, 1000);
   setInterval(function () {
     fetch("/health/", { credentials: "same-origin" }).then(function (r) { return r.ok; }).catch(function () { return false; }).then(function (ok) {
