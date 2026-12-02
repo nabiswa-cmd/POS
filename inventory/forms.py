@@ -107,15 +107,17 @@ class ReceivingItemForm(forms.Form):
         if hit:
             product, packaging = hit.product, hit.packaging
         else:
-            matches = list(Product.objects.filter(
-                Q(name__icontains=text) | Q(brand__name__icontains=text)).select_related("brand")[:6])
-            if len(matches) == 1:
-                product = matches[0]
-            elif not matches:
-                self.add_error("code", "No product matches that code or name.")
-            else:
-                names = "; ".join(f"{p.name} ({p.sku})" for p in matches[:5])
-                self.add_error("code", f"More than one product matches. Scan the barcode or type the SKU. Matches: {names}")
+            product = Product.objects.filter(sku__iexact=text).first()
+            if product is None:
+                matches = list(Product.objects.filter(
+                    Q(name__icontains=text) | Q(brand__name__icontains=text)).select_related("brand")[:6])
+                if len(matches) == 1:
+                    product = matches[0]
+                elif not matches:
+                    self.add_error("code", "No product matches that code or name.")
+                else:
+                    names = "; ".join(f"{p.name} ({p.sku})" for p in matches[:5])
+                    self.add_error("code", f"More than one product matches. Scan the barcode or type the SKU. Matches: {names}")
         if product is not None:
             pack_text = (data.get("pack") or "").strip()
             if packaging is None and pack_text:

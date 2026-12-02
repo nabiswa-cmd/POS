@@ -79,6 +79,19 @@ class CodeTests(CatalogCase):
         self.assertEqual(item["product_id"], self.product.pk)
         self.assertIn("image", item)
 
+    def test_receiving_search_includes_inactive_products_but_requires_receiving_permission(self):
+        self.product.active = False
+        self.product.save(update_fields=["active"])
+        self.client.force_login(self.clerk)
+
+        response = self.client.get("/api/catalog/search/", {"q": "Johnnie", "receiving": "1"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["items"][0]["product_id"], self.product.pk)
+        self.assertEqual(response.json()["items"][0]["stock"], 0)
+        self.client.force_login(self.cashier)
+        self.assertEqual(self.client.get("/api/catalog/search/", {"q": "Johnnie", "receiving": "1"}).status_code, 403)
+
     def test_product_browse_is_paginated_without_a_search_query(self):
         for i in range(21):
             make_product(f"Browse {i:02}", f"BROWSE-{i:02}")

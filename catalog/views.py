@@ -609,6 +609,9 @@ def api_search(request):
     """Name/brand/code search for the POS search box (F2) and receiving."""
     if not (request.user.can("sales.make") or request.user.can("stock.receive") or request.user.can("products.view")):
         return JsonResponse({"ok": False, "error": "Not allowed."}, status=403)
+    include_inactive = request.GET.get("receiving") == "1"
+    if include_inactive and not request.user.can("stock.receive"):
+        return JsonResponse({"ok": False, "error": "Not allowed."}, status=403)
     q = request.GET.get("q", "").strip()
     try:
         offset = int(request.GET.get("offset", "0"))
@@ -618,7 +621,7 @@ def api_search(request):
         return JsonResponse({"ok": False, "error": "Invalid product-list offset."}, status=400)
     if not q and request.GET.get("browse") != "1":
         return JsonResponse({"ok": True, "items": [], "has_more": False, "next_offset": offset})
-    qs = Product.objects.filter(active=True)
+    qs = Product.objects.all() if include_inactive else Product.objects.filter(active=True)
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(brand__name__icontains=q) | Q(sku__icontains=q.upper())
                        | Q(codes__code__startswith=q.upper()))

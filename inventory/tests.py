@@ -27,6 +27,27 @@ def receive(user, product, packs, cost_per_pack, packaging=None, **doc):
 
 
 class ReceivingTests(CatalogCase):
+    def test_receiving_page_offers_live_product_search(self):
+        receiving = services.new_receiving(self.clerk)
+        self.client.force_login(self.clerk)
+
+        response = self.client.get(f"/manage/receiving/{receiving.pk}/")
+
+        self.assertContains(response, 'role="combobox"')
+        self.assertContains(response, 'id="receiving-product-results"')
+        self.assertContains(response, "/api/catalog/search/?receiving=1&q=")
+
+    def test_selected_product_sku_can_be_received_without_ambiguous_name_matching(self):
+        receiving = services.new_receiving(self.clerk)
+        self.client.force_login(self.clerk)
+
+        response = self.client.post(f"/manage/receiving/{receiving.pk}/", {
+            "action": "add_item", "code": self.product.sku, "qty_good": "4", "qty_damaged": "0",
+            "qty_missing": "0", "cost_per_pack": "2400"})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(receiving.items.get().product, self.product)
+
     def test_new_received_products_appear_on_manager_dashboard_until_activated(self):
         imported = Product.objects.create(
             name="New Imported Wine", sku="NEW-WINE", active=False,
