@@ -14,8 +14,7 @@ $exe = Join-Path $AppDir "WinesPOS.exe"
 Check "Program is installed" (Test-Path $exe) $exe
 
 $serverPc = [bool](Get-ScheduledTask -TaskName "WinesPOS Server" -ErrorAction SilentlyContinue)
-$wanted = @{ "POS (Cashier)" = "pos" }
-if ($serverPc) { $wanted["Manager"] = "manager"; $wanted["Stock Receiving"] = "receiving" }
+$wanted = @{ "POS (Cashier)" = "pos"; "Manager" = "manager"; "Stock Receiving" = "receiving" }
 foreach ($name in $wanted.Keys) {
     $link = Join-Path ([Environment]::GetFolderPath("CommonDesktopDirectory")) "$name.lnk"
     $exists = Test-Path $link
@@ -23,6 +22,8 @@ foreach ($name in $wanted.Keys) {
     if ($exists) {
         $s = $shell.CreateShortcut($link)
         Check "'$name' starts the right window" (($s.TargetPath -eq $exe) -and ($s.Arguments.Trim() -eq $wanted[$name])) "$($s.TargetPath) $($s.Arguments)"
+        $iconPath = ($s.IconLocation -split ",", 2)[0].Trim('"')
+        Check "'$name' uses the installed POS logo" ((Test-Path $iconPath) -and ((Split-Path $iconPath -Leaf) -match "^winespos-.+\.ico$")) $iconPath
     }
 }
 $envFile = Join-Path $env:ProgramData "WinesPOS\config\winespos.env"

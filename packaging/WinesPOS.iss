@@ -3,6 +3,7 @@
 #ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
+#define AppIconName "winespos-" + AppVersion + ".ico"
 
 [Setup]
 AppId={{B6D3A8F0-5C2E-4B1A-9E57-3F1D2A7C4E90}
@@ -24,26 +25,26 @@ CloseApplications=yes
 UninstallDisplayName={#AppName}
 ; The logo: installer file, setup wizard pictures, and the icon shown in Settings > Apps.
 SetupIconFile=winespos.ico
-UninstallDisplayIcon={app}\winespos.ico
+UninstallDisplayIcon={app}\{#AppIconName}
 WizardImageFile=wizard_large.bmp
 WizardSmallImageFile=wizard_small.bmp
 
 [Files]
 Source: "..\dist\WinesPOS\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "winespos.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "winespos.ico"; DestDir: "{app}"; DestName: "{#AppIconName}"; Flags: ignoreversion
 Source: "post_install.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "pre_uninstall.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "verify_install.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "prereqs\*"; DestDir: "{app}\prereqs"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
-; The three screens. Till PCs only get the POS shortcut. Every shortcut runs the same program with a different first word.
-Name: "{commondesktop}\POS (Cashier)"; Filename: "{app}\WinesPOS.exe"; Parameters: "pos"; WorkingDir: "{app}"; IconFilename: "{app}\winespos.ico"
-Name: "{commondesktop}\Manager"; Filename: "{app}\WinesPOS.exe"; Parameters: "manager"; WorkingDir: "{app}"; IconFilename: "{app}\winespos.ico"; Check: IsServer
-Name: "{commondesktop}\Stock Receiving"; Filename: "{app}\WinesPOS.exe"; Parameters: "receiving"; WorkingDir: "{app}"; IconFilename: "{app}\winespos.ico"; Check: IsServer
-Name: "{group}\POS (Cashier)"; Filename: "{app}\WinesPOS.exe"; Parameters: "pos"; WorkingDir: "{app}"; IconFilename: "{app}\winespos.ico"
-Name: "{group}\Manager"; Filename: "{app}\WinesPOS.exe"; Parameters: "manager"; WorkingDir: "{app}"; IconFilename: "{app}\winespos.ico"; Check: IsServer
-Name: "{group}\Stock Receiving"; Filename: "{app}\WinesPOS.exe"; Parameters: "receiving"; WorkingDir: "{app}"; IconFilename: "{app}\winespos.ico"; Check: IsServer
+; All roles get all three shortcuts; server-side permissions decide which screens each user can access.
+Name: "{commondesktop}\POS (Cashier)"; Filename: "{app}\WinesPOS.exe"; Parameters: "pos"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppIconName}"
+Name: "{commondesktop}\Manager"; Filename: "{app}\WinesPOS.exe"; Parameters: "manager"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppIconName}"
+Name: "{commondesktop}\Stock Receiving"; Filename: "{app}\WinesPOS.exe"; Parameters: "receiving"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppIconName}"
+Name: "{group}\POS (Cashier)"; Filename: "{app}\WinesPOS.exe"; Parameters: "pos"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppIconName}"
+Name: "{group}\Manager"; Filename: "{app}\WinesPOS.exe"; Parameters: "manager"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppIconName}"
+Name: "{group}\Stock Receiving"; Filename: "{app}\WinesPOS.exe"; Parameters: "receiving"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppIconName}"
 
 [UninstallRun]
 ; Removes the server and backup tasks. The shop's data in C:\ProgramData\WinesPOS is deliberately left alone.
