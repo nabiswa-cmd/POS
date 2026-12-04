@@ -87,7 +87,7 @@ Run it as a service, `/etc/systemd/system/winespos.service`:
 [Service]
 WorkingDirectory=/opt/winespos/app
 EnvironmentFile=/opt/winespos/app/.env
-ExecStart=/opt/winespos/venv/bin/waitress-serve --listen=127.0.0.1:8000 config.wsgi:application
+ExecStart=/opt/winespos/venv/bin/waitress-serve --listen=127.0.0.1:8000 --trusted-proxy=127.0.0.1 --trusted-proxy-headers=x-forwarded-proto config.wsgi:application
 Restart=always
 User=YOUR_LINUX_USER
 [Install]

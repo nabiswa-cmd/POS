@@ -64,12 +64,34 @@ def barcode_lookup_hit(code, title="Imported Product", brand="Example Brand"):
     }]}
 
 
+def grok_hit(code, name="Grok Product 750ml", brand="Grok Brand"):
+    return {
+        "citations": ["https://products.example.test/item"],
+        "output": [{
+            "type": "message",
+            "content": [{
+                "type": "output_text",
+                "text": json.dumps({
+                    "found": True,
+                    "barcode": code,
+                    "name": name,
+                    "brand": brand,
+                    "size": "750 ml",
+                    "image_urls": [],
+                }),
+            }],
+        }],
+    }
+
+
 def route(responses):
     """urlopen stand-in: pick the answer by which website is being asked. A value may be an exception."""
     calls = []
+    requests = []
 
     def fake(request, timeout=None):
         calls.append(request.full_url)
+        requests.append(request)
         for host, answer in responses.items():
             if host in request.full_url:
                 if isinstance(answer, Exception):
@@ -78,6 +100,7 @@ def route(responses):
         raise AssertionError("unexpected URL " + request.full_url)
 
     fake.calls = calls
+    fake.requests = requests
     return fake
 
 
@@ -276,6 +299,58 @@ class ProviderChainTests(TestCase):
         self.assertIn("rejected the API key", str(found))
         self.assertNotIn("bad-api-key", str(found))
 
+    @override_settings(EXTERNAL_LOOKUP_PROVIDERS=["openfoodfacts", "grok"], XAI_API_KEY="test-xai-key")
+    def test_grok_is_used_after_database_misses_and_returns_exact_product_details(self):
+        fake = route({"openfoodfacts": open_facts_miss(), "api.x.ai": grok_hit(BARCODE)})
+
+        with patch("catalog.external_lookup.urllib.request.urlopen", fake):
+            found = external_lookup.lookup_barcode(BARCODE)
+
+        self.assertEqual(found["name"], "Grok Product 750ml")
+        self.assertEqual(found["brand"], "Grok Brand")
+        self.assertEqual(found["bottle_capacity_ml"], Decimal("750.00"))
+        self.assertEqual(found["source"], "Grok web search")
+        self.assertEqual([request.get_method() for request in fake.requests], ["GET", "POST"])
+        grok_request = fake.requests[-1]
+        self.assertEqual(grok_request.full_url, "https://api.x.ai/v1/responses")
+        self.assertEqual(grok_request.get_header("Authorization"), "Bearer test-xai-key")
+        self.assertEqual(json.loads(grok_request.data)["tools"], [{"type": "web_search"}])
+
+    @override_settings(EXTERNAL_LOOKUP_PROVIDERS=["openfoodfacts", "grok"], XAI_API_KEY="test-xai-key")
+    def test_grok_is_not_queried_when_a_product_database_found_a_match(self):
+        incomplete = open_facts(BARCODE)
+        incomplete["product"].pop("image_front_url")
+        incomplete["product"].pop("quantity")
+        fake = route({"openfoodfacts": incomplete})
+
+        with patch("catalog.external_lookup.urllib.request.urlopen", fake):
+            found = external_lookup.lookup_barcode(BARCODE)
+
+        self.assertEqual(found["name"], "Example Wine")
+        self.assertEqual(found["source"], "Open Food Facts")
+        self.assertEqual(len(fake.calls), 1)
+
+    @override_settings(EXTERNAL_LOOKUP_PROVIDERS=["grok"], XAI_API_KEY="test-xai-key")
+    def test_grok_rejects_a_different_barcode_or_missing_citations(self):
+        wrong_barcode = grok_hit("5449000000996")
+        no_citations = grok_hit(BARCODE)
+        no_citations["citations"] = []
+
+        for answer in (wrong_barcode, no_citations):
+            cache.clear()
+            fake = route({"api.x.ai": answer})
+            with patch("catalog.external_lookup.urllib.request.urlopen", fake):
+                with self.assertRaises(external_lookup.ExternalLookupError):
+                    external_lookup.lookup_barcode(BARCODE)
+
+    @override_settings(EXTERNAL_LOOKUP_PROVIDERS=["grok"], XAI_API_KEY="")
+    def test_grok_without_an_api_key_fails_before_network_request(self):
+        with patch("catalog.external_lookup.urllib.request.urlopen") as request:
+            with self.assertRaisesMessage(external_lookup.ExternalLookupConfigurationError, "XAI_API_KEY"):
+                external_lookup.lookup_barcode(BARCODE)
+
+        request.assert_not_called()
+
     @override_settings(OPEN_FOOD_FACTS_ENABLED=False)
     def test_master_switch_off_asks_nobody(self):
         found, calls = self.run_chain({})
@@ -366,6 +441,20 @@ class UnknownCodeScreenTests(BaseCase):
         response = self.post("/api/catalog/products/lookup-online/", {"code": BARCODE})
 
         self.assertEqual(response.status_code, 403)
+
+    @override_settings(EXTERNAL_LOOKUP_PROVIDERS=["grok"], XAI_API_KEY="test-xai-key")
+    def test_grok_fallback_imports_a_saved_inactive_product_on_unknown_scan(self):
+        fake = route({"api.x.ai": grok_hit(BARCODE)})
+        self.client.force_login(self.manager)
+
+        with patch("catalog.external_lookup.urllib.request.urlopen", fake):
+            response = self.post("/api/catalog/scan/", {"code": BARCODE})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["external_import"])
+        product = Product.objects.get(name="Grok Product 750ml")
+        self.assertFalse(product.active)
+        self.assertTrue(ProductCode.objects.filter(product=product, code=BARCODE).exists())
 
     @patch("catalog.external_lookup.download_product_image",
            return_value=ContentFile(b"online-image", name=f"external-{BARCODE}.png"))

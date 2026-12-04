@@ -44,10 +44,13 @@ terms and submit its [API usage form](https://docs.google.com/forms/d/e/1FAIpQLS
 For Barcode Lookup, obtain an API key from your Barcode Lookup account. Save it in Django admin >
 **Payment, tax, and lookup integration settings** using Database source, or set `BARCODE_LOOKUP_API_KEY` in the
 environment and select Environment source. This key is only needed when using Barcode Lookup; the free sources
-continue to work without it. Database values are encrypted using `INTEGRATION_SETTINGS_KEY`.
+continue to work without it. To enable the final Grok web-search fallback, set `XAI_API_KEY` in the shop
+environment using an xAI API key. Grok is only queried after the configured product databases report no match;
+the barcode is sent to xAI, and its result is accepted only when it cites a web source and returns the exact
+barcode. Both paid services may incur charges. Database values are encrypted using `INTEGRATION_SETTINGS_KEY`.
 Then set `OPEN_FOOD_FACTS_ENABLED=true` in the shop environment and restart the server. That one switch controls
 every online source. To skip a source or change the order, edit `EXTERNAL_LOOKUP_PROVIDERS`
-(default `openfoodfacts,openproductsfacts,upcitemdb,barcodelookup`). A network or provider error is shown instead of being
+(default `openfoodfacts,openproductsfacts,upcitemdb,barcodelookup,grok`). A network or provider error is shown instead of being
 reported as a local barcode miss; a source that is only rate-limited is skipped and the next one is tried.
 
 ## Lock and sleep

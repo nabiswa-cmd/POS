@@ -54,10 +54,11 @@ def env_int(name, default):
 DEBUG = env_bool("DJANGO_DEBUG", False)
 OPEN_FOOD_FACTS_ENABLED = env_bool("OPEN_FOOD_FACTS_ENABLED", False)    # master switch for ALL online barcode lookups
 BARCODE_LOOKUP_API_KEY = env("BARCODE_LOOKUP_API_KEY", "").strip()
+XAI_API_KEY = env("XAI_API_KEY", "").strip()
 # Which sources to ask, in order. Barcode Lookup may use paid API calls.
 EXTERNAL_LOOKUP_PROVIDERS = [name.strip().lower() for name in
                              env("EXTERNAL_LOOKUP_PROVIDERS",
-                                 "openfoodfacts,openproductsfacts,upcitemdb,barcodelookup").split(",")
+                                 "openfoodfacts,openproductsfacts,upcitemdb,barcodelookup,grok").split(",")
                              if name.strip()]
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")

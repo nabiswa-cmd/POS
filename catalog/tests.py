@@ -1,4 +1,5 @@
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.test import TestCase
 
@@ -198,7 +199,8 @@ class ProductPermissionTests(CatalogCase):
         make_product("Product without a photo", "NO-PHOTO")
         self.client.force_login(self.manager)
 
-        response = self.client.get("/manage/products/")
+        with patch.object(self.product.image.storage, "exists", return_value=True):
+            response = self.client.get("/manage/products/")
 
         self.assertContains(response, "<th>Picture</th>")
         self.assertContains(response, 'class="product-thumbnail"')

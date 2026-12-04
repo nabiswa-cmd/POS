@@ -1,8 +1,8 @@
 """Bounded online lookup for an unknown UPC/EAN/GTIN barcode.
 
 Sources are tried in order (see EXTERNAL_LOOKUP_PROVIDERS): Open Food Facts, Open Products Facts, UPCitemdb,
-and Barcode Lookup. The first matching product supplies its name; later providers may fill missing image or
-bottle-capacity data. Your own catalogue is always checked before anything here is called."""
+Barcode Lookup, and optionally Grok web search. The first matching product supplies its name; later providers
+may fill missing image or bottle-capacity data. Your own catalogue is always checked before anything here is called."""
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 import json
@@ -20,6 +20,7 @@ from django.core.exceptions import ImproperlyConfigured
 from . import codes
 
 LOOKUP_TIMEOUT_SECONDS = 3
+GROK_TIMEOUT_SECONDS = 20
 MAX_RESPONSE_BYTES = 256 * 1024
 NOT_FOUND_CACHE_SECONDS = 6 * 60 * 60
 DETAILS_CACHE_SECONDS = 6 * 60 * 60
@@ -221,6 +222,135 @@ def _barcodelookup_url(code):
     return f"https://api.barcodelookup.com/v3/products?{query}"
 
 
+def _grok_request(code):
+    api_key = getattr(settings, "XAI_API_KEY", "").strip()
+    if not api_key:
+        raise ExternalLookupConfigurationError("Grok web search is not configured; set XAI_API_KEY.")
+
+    schema = {
+        "type": "object",
+        "properties": {
+            "found": {"type": "boolean"},
+            "barcode": {"type": "string"},
+            "name": {"type": "string"},
+            "brand": {"type": "string"},
+            "size": {"type": "string"},
+            "image_urls": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["found", "barcode", "name", "brand", "size", "image_urls"],
+        "additionalProperties": False,
+    }
+    payload = {
+        "model": "grok-4.7",
+        "input": [
+            {
+                "role": "system",
+                "content": (
+                    "Find product details using web search. Only report a product when a reliable web source "
+                    "identifies the exact barcode requested. Do not guess or infer missing details. If there "
+                    "is no exact match, set found false and leave the other fields empty."
+                ),
+            },
+            {
+                "role": "user",
+                "content": (
+                    f"Search the web for the exact retail product with GTIN/EAN/UPC barcode {code}. "
+                    "Return its printed product name, brand, explicit package volume if stated, and direct "
+                    "HTTPS product-image URLs if available. Return the exact barcode verified by the source."
+                ),
+            },
+        ],
+        "tools": [{"type": "web_search"}],
+        "text": {
+            "format": {
+                "type": "json_schema",
+                "name": "barcode_product",
+                "strict": True,
+                "schema": schema,
+            },
+        },
+    }
+    return urllib.request.Request(
+        "https://api.x.ai/v1/responses",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Accept": "application/json",
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "WinesPOS/1.0 (https://github.com/nabiswa-cmd/POS)",
+        },
+        method="POST",
+    )
+
+
+def _grok_details(payload, requested_code, label="Grok web search"):
+    if not isinstance(payload, dict):
+        raise ExternalLookupError(f"{label} returned an invalid response.")
+
+    output_text = payload.get("output_text")
+    if not isinstance(output_text, str):
+        messages = payload.get("output")
+        if not isinstance(messages, list):
+            raise ExternalLookupError(f"{label} returned an invalid response.")
+        output_text = None
+        for item in messages:
+            if not isinstance(item, dict) or item.get("type") != "message":
+                continue
+            content_blocks = item.get("content")
+            if not isinstance(content_blocks, list):
+                continue
+            for content in content_blocks:
+                if (isinstance(content, dict) and content.get("type") == "output_text"
+                        and isinstance(content.get("text"), str)):
+                    output_text = content["text"]
+                    break
+            if output_text is not None:
+                break
+    if not output_text:
+        raise ExternalLookupError(f"{label} returned no product details.")
+    try:
+        product = json.loads(output_text)
+    except json.JSONDecodeError as exc:
+        raise ExternalLookupError(f"{label} returned unreadable product data.") from exc
+    if not isinstance(product, dict) or not isinstance(product.get("found"), bool):
+        raise ExternalLookupError(f"{label} returned invalid product details.")
+    if not product["found"]:
+        return None
+
+    returned_code = codes.from_scanner(str(product.get("barcode") or ""))
+    if returned_code not in codes.lookup_candidates(requested_code):
+        raise ExternalLookupError(f"{label} could not verify the requested barcode.")
+    name = _clean_text(product.get("name"), 160)
+    if not name:
+        raise ExternalLookupError(f"{label} did not return a product name.")
+
+    citations = payload.get("citations")
+    if not isinstance(citations, list) or not any(_is_https_citation(url) for url in citations):
+        raise ExternalLookupError(f"{label} did not cite a web source.")
+
+    details = {
+        "name": name,
+        "brand": _clean_text(product.get("brand"), 80),
+    }
+    images = _image_urls(product.get("image_urls"))
+    capacity = _bottle_capacity_ml(name, product.get("size"))
+    if images:
+        details["image_urls"] = images
+    if capacity is not None:
+        details["bottle_capacity_ml"] = capacity
+    return details
+
+
+def _is_https_citation(url):
+    if not isinstance(url, str):
+        return False
+    try:
+        parsed = urllib.parse.urlsplit(url)
+    except ValueError:
+        return False
+    return parsed.scheme == "https" and bool(parsed.hostname) and parsed.username is None and parsed.password is None
+
+
 def _approved_image_url(url):
     try:
         parsed = urllib.parse.urlsplit(url)
@@ -336,8 +466,15 @@ PROVIDERS = {
         "not_found_http": (404,),
         "api_key_required": True,
     },
+    "grok": {
+        "label": "Grok web search",
+        "request_builder": _grok_request,
+        "parse": _grok_details,
+        "not_found_http": (),
+        "api_key_required": True,
+    },
 }
-DEFAULT_PROVIDERS = ("openfoodfacts", "openproductsfacts", "upcitemdb", "barcodelookup")
+DEFAULT_PROVIDERS = ("openfoodfacts", "openproductsfacts", "upcitemdb", "barcodelookup", "grok")
 
 
 def enabled_providers():
@@ -362,25 +499,31 @@ def _lookup_one(name, code):
     if isinstance(cached, dict):
         return dict(cached)
 
-    url_builder = provider.get("url_builder")
-    url = url_builder(code) if url_builder else provider["url"].format(code=code)
-    request = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/json",
-            "User-Agent": "WinesPOS/1.0 (https://github.com/nabiswa-cmd/POS)",
-        },
-    )
+    request_builder = provider.get("request_builder")
+    if request_builder:
+        request = request_builder(code)
+    else:
+        url_builder = provider.get("url_builder")
+        url = url_builder(code) if url_builder else provider["url"].format(code=code)
+        request = urllib.request.Request(
+            url,
+            headers={
+                "Accept": "application/json",
+                "User-Agent": "WinesPOS/1.0 (https://github.com/nabiswa-cmd/POS)",
+            },
+        )
     try:
-        with urllib.request.urlopen(request, timeout=LOOKUP_TIMEOUT_SECONDS) as response:
+        timeout = GROK_TIMEOUT_SECONDS if name == "grok" else LOOKUP_TIMEOUT_SECONDS
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             body = response.read(MAX_RESPONSE_BYTES + 1)
     except urllib.error.HTTPError as exc:
         if exc.code in provider["not_found_http"]:
             cache.set(cache_key, True, timeout=NOT_FOUND_CACHE_SECONDS)
             return None
         if exc.code in (401, 403) and provider.get("api_key_required"):
+            instruction = "check XAI_API_KEY" if name == "grok" else "check the integration settings"
             raise ExternalLookupConfigurationError(
-                f"{label} rejected the API key; check the integration settings.") from None
+                f"{label} rejected the API key; {instruction}.") from None
         if exc.code == 429:
             message = f"{label} is limiting requests right now; try again later."
             if provider.get("api_key_required"):
@@ -433,6 +576,8 @@ def lookup_barcode(raw_code):
     failures, configuration_failures, answered = [], [], False
     first_match = None
     for name in enabled_providers():
+        if name == "grok" and first_match is not None:
+            continue
         try:
             details = _lookup_one(name, code)
         except ExternalUnreachable as exc:
