@@ -6,7 +6,7 @@ The Windows installer and its PowerShell setup scripts require validation on a c
 | | |
 |---|---|
 | Build PC (once) | Windows 10/11 64-bit, **Python 3.12 or newer (64-bit)**, **Inno Setup 6**. Optional: the PostgreSQL 16 Windows installer (EDB, `postgresql-16.x-windows-x64.exe`) copied to `packaging\prereqs\` |
-| Shop PCs | Windows 10/11 64-bit. The server PC needs ~2 GB free. Nothing else to install |
+| Shop PCs | Windows 10/11 64-bit. The server PC needs ~2 GB free. The server PC also needs **PostgreSQL 16**: install it first, or place its installer in `packaging\prereqs\` before building (otherwise setup stops with *"PostgreSQL is not installed"*; see INSTALLATION_MANUAL.md, Part C). Till PCs need nothing else |
 
 ## 1. Build the installer (on the build PC)
 ```

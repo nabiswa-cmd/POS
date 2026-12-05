@@ -38,3 +38,8 @@ packaging/prereqs/postgresql-16.16-1-windows-x64.exe
 
 # Logs
 *.log
+
+# Backups hold the whole shop database: never commit them
+backups/
+*.dump
+winespos-*.zip

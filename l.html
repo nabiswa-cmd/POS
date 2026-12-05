@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hotspot Wi-Fi Rain Loader</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #121214;
+      color: #f4f4f6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .demo-card {
+      background: #1a1a1e;
+      border: 1px solid #2b2b32;
+      padding: 32px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .demo-card h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+    }
+
+    .demo-card p {
+      font-size: 14px;
+      color: #a1a1aa;
+      margin-bottom: 22px;
+      line-height: 1.5;
+    }
+
+    .demo-btns {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      padding: 12px 18px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      transition: transform 0.14s ease, opacity 0.14s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button:hover {
+      opacity: 0.92;
+    }
+
+    .btn-crimson {
+      background: #c9333f;
+      color: #ffffff;
+    }
+
+    .btn-gold {
+      background: #d1b271;
+      color: #141416;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="demo-card">
+    <h1>HOTSPOT GATEWAY</h1>
+    <p>Preview the loader with background Wi-Fi signal rain below.</p>
+    <div class="demo-btns">
+      <button class="btn-crimson" id="btnConnect">Connect Wi-Fi (4s)</button>
+      <button class="btn-gold" id="btnPayment">Verify Payment (4s)</button>
+    </div>
+  </div>
+
+  <script>
+    class ProCustomLoader {
+      constructor(options = {}) {
+        this.options = {
+          brand: options.brand || "NABISWA WI-FI",
+          tagline: options.tagline || "Connecting to hotspot...",
+          backdrop: options.backdrop || "rgba(18, 18, 21, 0.97)",
+          textColor: options.textColor || "#f4f4f6",
+          crimson: options.crimson || "#c9333f",
+          gold: options.gold || "#d1b271",
+          rainCount: options.rainCount || 24,
+          zIndex: options.zIndex || 99999,
+        };
+
+        this._injectStyles();
+        this._buildDom();
+      }
+
+      _injectStyles() {
+        if (document.getElementById("pro-custom-loader-styles")) return;
+
+        const { backdrop, textColor, crimson, gold, zIndex } = this.options;
+
+        const style = document.createElement("style");
+        style.id = "pro-custom-loader-styles";
+        style.textContent = `
+          .pcl-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: ${zIndex};
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: ${backdrop};
+            backdrop-filter: blur(8px);
+            overflow: hidden;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.28s ease, visibility 0.28s ease;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+          }
+
+          .pcl-overlay.is-visible {
+            opacity: 1;
+            visibility: visible;
+          }
+
+          /* Background Wi-Fi Signal Rain Layer */
+          .pcl-rain-layer {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 0;
+          }
+
+          .pcl-rain-drop {
+            position: absolute;
+            top: -50px;
+            opacity: 0;
+            animation-name: pclWifiFall;
+            animation-timing-function: linear;
+            animation-iteration-count: infinite;
+          }
+
+          .pcl-rain-drop svg {
+            display: block;
+            width: 100%;
+            height: 100%;
+          }
+
+          /* Foreground Content Stack */
+          .pcl-foreground {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+          }
+
+          .pcl-stage {
+            position: relative;
+            width: 184px;
+            height: 132px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          }
+
+          .pcl-ambient {
+            position: absolute;
+            width: 160px;
+            height: 96px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(209, 178, 113, 0.16) 0%, rgba(201, 51, 63, 0.09) 45%, transparent 72%);
+            filter: blur(10px);
+            animation: pclGlow 2.6s ease-in-out infinite;
+            pointer-events: none;
+          }
+
+          .pcl-svg {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
+          }
+
+          .pcl-gold-path {
+            fill: none;
+            stroke: ${gold};
+            stroke-width: 10.5;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-dasharray: 230;
+            animation: pclTraceGold 2.2s cubic-bezier(0.37, 0, 0.23, 1) infinite;
+          }
+
+          .pcl-arrow {
+            fill: ${gold};
+            transform-origin: 136px 66px;
+            animation: pclArrowDrive 2.2s cubic-bezier(0.37, 0, 0.23, 1) infinite;
+          }
+
+          .pcl-crimson-path {
+            fill: none;
+            stroke: ${crimson};
+            stroke-width: 10.5;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-dasharray: 220;
+            animation: pclTraceCrimson 2.2s cubic-bezier(0.37, 0, 0.23, 1) infinite;
+          }
+
+          .pcl-crest {
+            fill: ${crimson};
+            transform-origin: 102px 44px;
+            animation: pclCrestFloat 2.2s ease-in-out infinite;
+          }
+
+          .pcl-drop-red {
+            fill: ${crimson};
+            transform-origin: 90px 49px;
+            animation: pclDropRise 2.2s ease-in-out infinite 0.15s;
+          }
+
+          .pcl-drop-gold {
+            fill: ${gold};
+            transform-origin: 118px 46px;
+            animation: pclDropRise 2.2s ease-in-out infinite 0.35s;
+          }
+
+          .pcl-brand {
+            margin-top: 12px;
+            font-size: 21px;
+            font-weight: 800;
+            letter-spacing: 0.11em;
+            color: ${textColor};
+            text-transform: uppercase;
+          }
+
+          .pcl-brand span {
+            color: ${gold};
+            font-weight: 600;
+          }
+
+          .pcl-tagline {
+            margin-top: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            color: ${textColor};
+            opacity: 0.72;
+            letter-spacing: 0.03em;
+          }
+
+          .pcl-rule {
+            margin-top: 18px;
+            width: 148px;
+            height: 2px;
+            background: rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+          }
+
+          .pcl-rule-bar {
+            width: 48%;
+            height: 100%;
+            background: linear-gradient(90deg, ${crimson}, ${gold});
+            animation: pclBarSweep 1.4s ease-in-out infinite;
+          }
+
+          @keyframes pclWifiFall {
+            0% {
+              transform: translateY(-40px);
+              opacity: 0;
+            }
+            12% {
+              opacity: var(--drop-opacity, 0.16);
+            }
+            85% {
+              opacity: var(--drop-opacity, 0.16);
+            }
+            100% {
+              transform: translateY(108vh);
+              opacity: 0;
+            }
+          }
+
+          @keyframes pclGlow {
+            0%, 100% { transform: scale(0.95); opacity: 0.7; }
+            50% { transform: scale(1.08); opacity: 1; }
+          }
+
+          @keyframes pclTraceGold {
+            0% { stroke-dashoffset: 230; opacity: 0.45; }
+            45%, 80% { stroke-dashoffset: 0; opacity: 1; }
+            100% { stroke-dashoffset: -230; opacity: 0.45; }
+          }
+
+          @keyframes pclTraceCrimson {
+            0% { stroke-dashoffset: -220; opacity: 0.5; }
+            45%, 80% { stroke-dashoffset: 0; opacity: 1; }
+            100% { stroke-dashoffset: 220; opacity: 0.5; }
+          }
+
+          @keyframes pclArrowDrive {
+            0%, 22% { transform: translate(-4px, 3px) scale(0.94); opacity: 0.75; }
+            55%, 85% { transform: translate(2px, -2px) scale(1.04); opacity: 1; }
+            100% { transform: translate(-4px, 3px) scale(0.94); opacity: 0.75; }
+          }
+
+          @keyframes pclCrestFloat {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-3px) scale(1.03); }
+          }
+
+          @keyframes pclDropRise {
+            0%, 100% { transform: translateY(2px) scale(0.9); opacity: 0.7; }
+            50% { transform: translateY(-4px) scale(1.08); opacity: 1; }
+          }
+
+          @keyframes pclBarSweep {
+            0% { transform: translateX(-110%); }
+            100% { transform: translateX(310%); }
+          }
+        `;
+        document.head.appendChild(style);
+      }
+
+      _createWifiRain() {
+        const layer = document.createElement("div");
+        layer.className = "pcl-rain-layer";
+        layer.setAttribute("aria-hidden", "true");
+
+        const { rainCount, gold, crimson } = this.options;
+
+        for (let i = 0; i < rainCount; i++) {
+          const drop = document.createElement("div");
+          drop.className = "pcl-rain-drop";
+
+          // Spread evenly across screen width with slight organic jitter
+          const laneWidth = 100 / rainCount;
+          const leftPos = i * laneWidth + Math.random() * (laneWidth * 0.7);
+          const size = 16 + Math.floor(Math.random() * 14); // 16px - 29px
+          const duration = (4.2 + Math.random() * 3.8).toFixed(2); // 4.2s - 8.0s
+          const delay = (-Math.random() * 7).toFixed(2); // Negative delay starts rain mid-screen immediately
+          const opacity = (0.09 + Math.random() * 0.13).toFixed(2); // Subtle 0.09 - 0.22 opacity
+          const strokeColor = i % 3 === 0 ? crimson : gold;
+
+          drop.style.left = `${leftPos}%`;
+          drop.style.width = `${size}px`;
+          drop.style.height = `${size}px`;
+          drop.style.animationDuration = `${duration}s`;
+          drop.style.animationDelay = `${delay}s`;
+          drop.style.setProperty("--drop-opacity", opacity);
+
+          drop.innerHTML = `
+            <svg viewBox="0 0 24 24" fill="none" stroke="${strokeColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 8.82a15 15 0 0 1 20 0" />
+              <path d="M5 12.86a10 10 0 0 1 14 0" />
+              <path d="M8.5 16.42a5 5 0 0 1 7 0" />
+              <circle cx="12" cy="20" r="1" fill="${strokeColor}" />
+            </svg>
+          `;
+
+          layer.appendChild(drop);
+        }
+
+        return layer;
+      }
+
+      _buildDom() {
+        this.overlay = document.createElement("div");
+        this.overlay.className = "pcl-overlay";
+        this.overlay.setAttribute("role", "status");
+        this.overlay.setAttribute("aria-live", "polite");
+
+        const parts = this.options.brand.trim().split(/\s+/);
+        const first = parts[0] || "NABISWA";
+        const rest = parts.slice(1).join(" ");
+
+        // Append Wi-Fi signal rain background layer
+        this.overlay.appendChild(this._createWifiRain());
+
+        // Foreground logo & text container
+        const fg = document.createElement("div");
+        fg.className = "pcl-foreground";
+        fg.innerHTML = `
+          <div class="pcl-stage">
+            <div class="pcl-ambient" aria-hidden="true"></div>
+            <svg class="pcl-svg" viewBox="0 0 184 132" xmlns="http://www.w3.org/2000/svg">
+              <!-- Gold Sweep & Ascending Arrow Shaft -->
+              <path class="pcl-gold-path" d="
+                M 48 81
+                C 48 65, 68 65, 82 81
+                C 96 97, 114 97, 134 72
+              " />
+
+              <!-- Gold Arrowhead -->
+              <polygon class="pcl-arrow" points="122,60 149,56 144,83" />
+
+              <!-- Crimson Intertwined Loop Rising to Crest -->
+              <path class="pcl-crimson-path" d="
+                M 78 76
+                C 62 96, 44 96, 44 80
+                C 44 64, 64 62, 82 72
+                C 96 79, 106 67, 104 46
+              " />
+
+              <!-- Crimson Teardrop Crest -->
+              <path class="pcl-crest" d="
+                M 103 64
+                C 114 54, 114 34, 102 26
+                C 95 22, 89 27, 92 34
+                C 96 42, 101 52, 103 64 Z
+              " />
+
+              <!-- Crimson Droplet -->
+              <path class="pcl-drop-red" d="
+                M 94 56
+                C 95 48, 91 41, 86 42
+                C 82 43, 83 49, 88 52
+                C 91 54, 93 55, 94 56 Z
+              " />
+
+              <!-- Gold Droplet -->
+              <path class="pcl-drop-gold" d="
+                M 115 55
+                C 122 51, 125 41, 120 37
+                C 116 34, 113 38, 114 44
+                C 115 49, 115 52, 115 55 Z
+              " />
+            </svg>
+          </div>
+
+          <div class="pcl-brand">${this._escape(first)} <span>${this._escape(rest)}</span></div>
+          <div class="pcl-tagline" data-pcl-tagline>${this._escape(this.options.tagline)}</div>
+
+          <div class="pcl-rule" aria-hidden="true">
+            <div class="pcl-rule-bar"></div>
+          </div>
+        `;
+
+        this.overlay.appendChild(fg);
+        document.body.appendChild(this.overlay);
+        this.taglineEl = this.overlay.querySelector("[data-pcl-tagline]");
+      }
+
+      _escape(text) {
+        const div = document.createElement("div");
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      show(message) {
+        if (typeof message === "string" && this.taglineEl) {
+          this.taglineEl.textContent = message;
+        }
+        requestAnimationFrame(() => this.overlay.classList.add("is-visible"));
+        return this;
+      }
+
+      hide() {
+        this.overlay.classList.remove("is-visible");
+        return this;
+      }
+    }
+
+    const loader = new ProCustomLoader({
+      brand: "NABISWA WI-FI",
+      tagline: "Connecting to hotspot...",
+      rainCount: 24,
+    });
+
+    // Show immediately on load for 4 seconds
+    loader.show("Connecting to hotspot...");
+    setTimeout(() => loader.hide(), 4000);
+
+    document.getElementById("btnConnect").addEventListener("click", () => {
+      loader.show("Authorizing router session...");
+      setTimeout(() => loader.hide(), 4000);
+    });
+
+    document.getElementById("btnPayment").addEventListener("click", () => {
+      loader.show("Verifying M-Pesa payment...");
+      setTimeout(() => loader.hide(), 4000);
+    });
+  </script>
+</body>
+</html>

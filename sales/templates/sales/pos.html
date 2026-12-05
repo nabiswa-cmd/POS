@@ -169,10 +169,19 @@
   .quick-mode #quick-cart-host{display:flex;flex-direction:column;flex:1;min-height:140px}
   .quick-cart-label{margin-bottom:6px;color:var(--muted);font-size:12px;letter-spacing:.1em;text-transform:uppercase}
   .quick-mode #quick-cart-host #cartpanel{display:flex;flex:1;min-height:0;flex-direction:column}
-  .quick-mode #quick-cart-host #cartbox{flex:1;min-height:0}
+  .quick-mode #quick-cart-host #cartbox{flex:1;min-height:0;min-width:0}
+  .quick-mode #quick-cart-host #cartbox table{table-layout:fixed}
   @media (min-width:901px){
     .quick-mode .work{grid-template-columns:minmax(0,1fr) 380px}
     .quick-mode .right{overflow:auto}
+    .quick-mode .right>.hints{display:none}
+    .quick-mode #cartbox th,.quick-mode #cartbox td{padding:7px 5px;font-size:13px}
+    .quick-mode #cartbox th:nth-child(1){width:42%}
+    .quick-mode #cartbox th:nth-child(2){width:12%}
+    .quick-mode #cartbox th:nth-child(3){width:23%}
+    .quick-mode #cartbox th:nth-child(4),.quick-mode #cartbox td:nth-child(4){display:none}
+    .quick-mode #cartbox th:nth-child(5){width:23%}
+    .quick-mode #cartbox img.thumb{width:32px;height:32px;margin-right:6px}
   }
   @media (max-width:900px){
     .pos-tabs{padding:6px 12px 0}
@@ -182,11 +191,21 @@
     .quick-mode .right{order:0}
     .quick-mode #quick-cart-host{min-height:220px}
   }
+  @media (max-width:760px){
+    .quick-mode #cartbox table{display:table;overflow:visible;white-space:normal}
+  }
   @media (max-width:600px){
     #quick-products{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
     .quick-product{min-height:170px;padding:7px}
     .quick-product img{height:88px}
     .quick-mode .right>#quick-cart-host,.quick-mode .right>#totals,.quick-mode .right>.panel,.quick-mode .right>.hints{grid-column:1/-1}
+    .quick-mode #cartbox th,.quick-mode #cartbox td{padding:7px 5px;font-size:13px;overflow-wrap:anywhere}
+    .quick-mode #cartbox th:nth-child(1){width:48%}
+    .quick-mode #cartbox th:nth-child(2){width:12%}
+    .quick-mode #cartbox th:nth-child(3){width:20%}
+    .quick-mode #cartbox th:nth-child(4),.quick-mode #cartbox td:nth-child(4){display:none}
+    .quick-mode #cartbox th:nth-child(5){width:20%}
+    .quick-mode #cartbox img.thumb{width:32px;height:32px;margin-right:6px}
   }
   @media (max-width:600px){.pos-more-grid{grid-template-columns:1fr}}
 </style>

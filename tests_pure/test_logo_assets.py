@@ -56,7 +56,9 @@ class LogoAssetTests(unittest.TestCase):
         iss = (ROOT / "packaging" / "WinesPOS.iss").read_text()
         for needle in ("SetupIconFile=winespos.ico", "WizardImageFile=wizard_large.bmp", "WizardSmallImageFile=wizard_small.bmp"):
             self.assertIn(needle, iss)
-        self.assertEqual(iss.count('IconFilename: "{app}\\winespos.ico"'), 6)   # all six shortcuts
+        self.assertIn('#define AppIconName "winespos-" + AppVersion + ".ico"', iss)
+        self.assertIn('DestName: "{#AppIconName}"', iss)
+        self.assertEqual(iss.count('IconFilename: "{app}\\{#AppIconName}"'), 6)   # all six shortcuts use the versioned icon
 
 
 if __name__ == "__main__":
