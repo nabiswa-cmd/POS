@@ -1,109 +1,1326 @@
-{% load static %}<!doctype html>
+{% load static %}
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Workspace{% endblock %} | POS</title>
+<meta name="theme-color" content="#231f1e">
+<meta name="color-scheme" content="light dark">
+
+<title>{% block title %}Workspace{% endblock %} | K8 Systems POS</title>
+
 <link rel="icon" href="{% static 'core/favicon.ico' %}" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="{% static 'core/icons/icon-32.png' %}">
 <link rel="apple-touch-icon" href="{% static 'core/apple-touch-icon.png' %}">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#321516">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
 <link rel="stylesheet" href="{% static 'core/theme.css' %}?v=20261207-3">
-<script src="{% static 'core/theme.js' %}"></script>
+<link rel="stylesheet" href="{% static 'core/premium.css' %}?v=k8-1">
 <link rel="stylesheet" href="{% static 'core/posloader.css' %}?v=20261202">
+
+<script src="{% static 'core/theme.js' %}"></script>
 <script src="{% static 'core/posloader.js' %}?v=20261203"></script>
 <script src="{% static 'core/camscan.js' %}?v=20261207-2"></script>
 <script src="{% static 'core/pwa.js' %}" defer></script>
+
+<style>
+/* =====================================================================
+   Wine Cannon theme: parchment, cannon red, charcoal.
+   Light by default; dark when <html data-theme="dark"> (theme.js).
+   Variable names keep the --k8-* prefix so existing pages keep working.
+   ===================================================================== */
+:root {
+    --k8-navy: #231f1e;          /* charcoal: sidebar + dark surfaces */
+    --k8-navy-light: #2e2927;
+    --k8-gold: #a51e1f;          /* accent: cannon red */
+    --k8-gold-soft: #f2d9d0;
+    --k8-parchment: #e6dbbb;
+    --k8-text: #231f1e;
+    --k8-muted: #6b6154;
+    --k8-border: #ddd2b4;
+    --k8-surface: #fbf8ee;
+    --k8-background: #e9e1c9;
+    --k8-sidebar-width: 250px;
+    --k8-header-height: 66px;
+    --k8-radius: 12px;
+    --k8-shadow: 0 8px 24px rgba(35,31,30,.12);
+    --k8-serif: 'Minion Pro', 'Palatino Linotype', Georgia, serif;
+    --k8-sans: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+
+[data-theme="dark"] {
+    --k8-navy: #1d1919;
+    --k8-navy-light: #2e2927;
+    --k8-gold: #c02a2b;
+    --k8-gold-soft: #5a1a1a;
+    --k8-text: #f1ead6;
+    --k8-muted: #c4baa0;
+    --k8-border: #403836;
+    --k8-surface: #231f1e;
+    --k8-background: #161313;
+    --k8-shadow: 0 8px 24px rgba(0,0,0,.45);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body.has-shell {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--k8-background);
+    color: var(--k8-text);
+    font-family: var(--k8-sans);
+    -webkit-font-smoothing: antialiased;
+}
+
+body.has-shell button,
+body.has-shell input {
+    font: inherit;
+}
+
+body.has-shell h1,
+body.has-shell h2 {
+    font-family: var(--k8-serif);
+}
+
+/* ---------- Header ---------- */
+body.has-shell header {
+    height: var(--k8-header-height);
+    padding: 0 26px;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    position: fixed;
+    z-index: 100;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: var(--k8-surface);
+    border-bottom: 3px solid #a51e1f;
+    box-shadow: 0 2px 10px rgba(35,31,30,.08);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    width: calc(var(--k8-sidebar-width) - 26px);
+    flex-shrink: 0;
+    text-decoration: none;
+}
+
+.brand-mark {
+    width: auto;
+    max-width: 145px;
+    max-height: 39px;
+    object-fit: contain;
+    object-position: left center;
+}
+
+.hsearch {
+    flex: 1;
+    max-width: 510px;
+    margin: 0 auto 0 10px;
+}
+
+.hsearch input {
+    width: 100%;
+    height: 40px;
+    padding: 0 15px 0 39px;
+    color: var(--k8-text);
+    background-color: var(--k8-background);
+    border: 1px solid var(--k8-border);
+    border-radius: 12px;
+    outline: none;
+    transition: border-color .2s, background .2s, box-shadow .2s;
+}
+
+.hsearch input:focus {
+    background: var(--k8-surface);
+    border-color: #a51e1f;
+    box-shadow: 0 0 0 3px rgba(165,30,31,.16);
+}
+
+.hsearch input::placeholder {
+    color: #75575f;
+}
+
+[data-theme="dark"] .hsearch input::placeholder {
+    color: #a39888;
+}
+
+.who {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-left: auto;
+    color: var(--k8-muted);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.staff-name {
+    color: var(--k8-text);
+}
+
+.who a {
+    color: #a51e1f;
+    text-decoration: none;
+    font-weight: 700;
+    transition: color .2s;
+}
+
+.who a:hover {
+    color: #c02a2b;
+    text-decoration: underline;
+}
+
+[data-theme="dark"] .who a {
+    color: #e6dbbb;
+}
+
+.theme-toggle {
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--k8-border);
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--k8-surface);
+    color: var(--k8-text);
+    cursor: pointer;
+    transition: background .2s, border-color .2s, transform .2s;
+}
+
+.theme-toggle:hover {
+    background: var(--k8-gold-soft);
+    border-color: #a51e1f;
+    transform: translateY(-1px);
+}
+
+.theme-toggle svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.theme-toggle .i-sun {
+    display: none;
+}
+
+[data-theme="dark"] .theme-toggle .i-moon { display: none; }
+[data-theme="dark"] .theme-toggle .i-sun { display: block; }
+
+/* ---------- Desktop sidebar (manager navigation) ---------- */
+.sidebar {
+    position: fixed;
+    top: var(--k8-header-height);
+    bottom: 0;
+    left: 0;
+    z-index: 90;
+    width: var(--k8-sidebar-width);
+    padding: 17px 13px 28px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background: #231f1e;
+    color: #f1ead6;
+    border-right: 1px solid #403836;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(230,219,187,.25) transparent;
+}
+
+[data-theme="dark"] .sidebar {
+    background: #1d1919;
+}
+
+.sidebar::-webkit-scrollbar {
+    width: 5px;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+    background: rgba(230,219,187,.25);
+    border-radius: 20px;
+}
+
+.sidebar-head {
+    display: none;
+}
+
+.sidebar-brand img {
+    max-width: 115px;
+    max-height: 35px;
+    object-fit: contain;
+}
+
+.sidebar .grp {
+    margin: 25px 11px 9px;
+    color: #e6dbbb;
+    opacity: .65;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+}
+
+.sidebar .nav {
+    position: relative;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin: 3px 0;
+    padding: 0 12px;
+    border-radius: 12px;
+    color: #cfc6ae;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: color .18s, background .18s, transform .18s;
+}
+
+.sidebar .nav svg {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.sidebar .nav:hover {
+    color: #f1ead6;
+    background: #3a3432;
+    transform: translateX(2px);
+}
+
+.sidebar .nav.on {
+    color: #fff;
+    background: #5a1a1a;
+    font-weight: 700;
+}
+
+.sidebar .nav.on::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 9px;
+    bottom: 9px;
+    width: 3px;
+    background: #e6dbbb;
+    border-radius: 0 3px 3px 0;
+}
+
+.sidebar .nav.on svg {
+    color: #e6dbbb;
+}
+
+.sidebar .label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---------- Main ---------- */
+main {
+    min-height: 100vh;
+    margin-left: var(--k8-sidebar-width);
+    padding: calc(var(--k8-header-height) + 28px) 30px 36px;
+    transition: margin-left .2s;
+}
+
+main > :first-child {
+    margin-top: 0;
+}
+
+.muted {
+    color: var(--k8-muted);
+}
+
+.kbd-hints {
+    font-size: 11px;
+    color: var(--k8-muted);
+    padding-top: 15px;
+    border-top: 1px solid var(--k8-border);
+}
+
+kbd {
+    display: inline-block;
+    min-width: 19px;
+    padding: 2px 5px;
+    text-align: center;
+    color: var(--k8-muted);
+    background: var(--k8-surface);
+    border: 1px solid var(--k8-border);
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    box-shadow: 0 1px 0 var(--k8-border);
+}
+
+.nav-scrim,
+.bottom-nav {
+    display: none;
+}
+
+/* ---------- Toasts ---------- */
+.toasts {
+    position: fixed;
+    top: calc(var(--k8-header-height) + 14px);
+    right: 22px;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    width: min(370px, calc(100vw - 30px));
+}
+
+.toast {
+    padding: 13px 16px;
+    background: var(--k8-surface);
+    color: var(--k8-text);
+    border: 1px solid var(--k8-border);
+    border-left: 4px solid #a51e1f;
+    border-radius: 12px;
+    box-shadow: var(--k8-shadow);
+    font-size: 13px;
+    line-height: 1.5;
+    animation: toast-enter .25s ease-out;
+}
+
+.toast.success {
+    border-left-color: #2f7a57;
+}
+
+.toast.error {
+    border-left-color: #c02a2b;
+}
+
+.toast.warning {
+    border-left-color: #b8923a;
+}
+
+@keyframes toast-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-7px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+    outline: 3px solid rgba(165,30,31,.5);
+    outline-offset: 2px;
+}
+
+.sidebar a:focus-visible,
+.pos-sidebar button:focus-visible,
+.pos-sidebar a:focus-visible {
+    outline-color: #e6dbbb;
+}
+
+/* ---------- Tablet ---------- */
+@media (max-width: 1050px) {
+    :root {
+        --k8-sidebar-width: 220px;
+    }
+
+    body.has-shell header {
+        padding: 0 19px;
+    }
+
+    main {
+        padding-left: 23px;
+        padding-right: 23px;
+    }
+}
+
+/* ---------- Mobile ---------- */
+@media (max-width: 760px) {
+    :root {
+        --k8-header-height: 59px;
+    }
+
+    body.has-shell header {
+        padding: 0 14px;
+        gap: 12px;
+    }
+
+    .brand {
+        width: auto;
+        min-width: 85px;
+    }
+
+    .brand-mark {
+        max-width: 105px;
+        max-height: 32px;
+    }
+
+    .hsearch {
+        margin: 0;
+        max-width: none;
+        min-width: 0;
+    }
+
+    .hsearch input {
+        height: 36px;
+        padding-left: 11px;
+        font-size: 12px;
+    }
+
+    .who {
+        gap: 7px;
+        font-size: 11px;
+    }
+
+    .staff-name {
+        display: none;
+    }
+
+    .theme-toggle {
+        width: 34px;
+        height: 34px;
+        flex: 0 0 34px;
+    }
+
+    .sidebar {
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: min(290px, 85vw);
+        padding: 15px 14px 35px;
+        z-index: 301;
+        transform: translateX(-105%);
+        visibility: hidden;
+        transition: transform .25s ease, visibility .25s;
+        box-shadow: 12px 0 35px rgba(0,0,0,.35);
+    }
+
+    .sidebar.is-open {
+        transform: translateX(0);
+        visibility: visible;
+    }
+
+    .sidebar-head {
+        display: flex;
+        height: 48px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 5px;
+        margin-bottom: 18px;
+        border-bottom: 1px solid rgba(230,219,187,.18);
+    }
+
+    .nav-close {
+        width: 34px;
+        height: 34px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #e6dbbb;
+        background: rgba(230,219,187,.1);
+        border: 0;
+        border-radius: 10px;
+        cursor: pointer;
+    }
+
+    .nav-close svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+    }
+
+    .nav-scrim {
+        position: fixed;
+        inset: 0;
+        z-index: 300;
+        display: block;
+        visibility: hidden;
+        opacity: 0;
+        background: rgba(10,8,8,.6);
+        border: 0;
+        transition: opacity .2s, visibility .2s;
+    }
+
+    .nav-scrim.is-open {
+        visibility: visible;
+        opacity: 1;
+    }
+
+    main {
+        margin-left: 0;
+        padding: calc(var(--k8-header-height) + 17px) 15px 90px;
+    }
+
+    .bottom-nav {
+        position: fixed;
+        display: flex;
+        align-items: stretch;
+        justify-content: space-around;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 150;
+        min-height: 61px;
+        padding: 5px 7px max(5px, env(safe-area-inset-bottom));
+        background: #231f1e;
+        border-top: 2px solid #a51e1f;
+        box-shadow: 0 -4px 18px rgba(35,31,30,.18);
+    }
+
+    .bottom-nav a,
+    .bottom-nav button {
+        min-width: 55px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        color: #cfc6ae;
+        background: transparent;
+        border: 0;
+        border-radius: 10px;
+        text-decoration: none;
+        font-family: inherit;
+        font-size: 10px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .bottom-nav svg {
+        width: 19px;
+        height: 19px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .bottom-nav a.on,
+    .bottom-nav button:active {
+        color: #fff;
+        background: #5a1a1a;
+    }
+
+    .bottom-nav a.on svg {
+        color: #e6dbbb;
+    }
+
+    .kbd-hints {
+        display: none;
+    }
+
+    .toasts {
+        top: calc(var(--k8-header-height) + 9px);
+        right: 10px;
+        width: calc(100vw - 20px);
+    }
+}
+
+/* ---------- Small phones ---------- */
+@media (max-width: 390px) {
+    .brand-mark {
+        max-width: 83px;
+    }
+
+    body.has-shell header {
+        gap: 8px;
+        padding: 0 10px;
+    }
+
+    .hsearch input {
+        font-size: 11px;
+    }
+
+    .who {
+        font-size: 10px;
+    }
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
+
+/* =========================================
+   HAMBURGER AND SLIDING SIDEBAR
+   (charcoal in both themes, like the POS)
+========================================= */
+
+.menu-trigger {
+    width: 42px;
+    height: 42px;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    background: #3a3432;
+    border: 1px solid #4a4340;
+    border-radius: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background .15s;
+}
+
+.menu-trigger span {
+    display: block;
+    width: 19px;
+    height: 2px;
+    background: #f1ead6;
+    border-radius: 3px;
+    transition: transform .2s ease;
+}
+
+.menu-trigger:hover {
+    background: #a51e1f;
+}
+
+.sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    background: rgba(10, 8, 8, .6);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    visibility: hidden;
+    transition: .25s ease;
+}
+
+.sidebar-backdrop.visible {
+    opacity: 1;
+    visibility: visible;
+}
+
+.pos-sidebar {
+    position: fixed;
+    z-index: 9999;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 285px;
+    max-width: 88vw;
+    display: flex;
+    flex-direction: column;
+    background: #231f1e;
+    color: #f1ead6;
+    border-right: 1px solid #4a4340;
+    box-shadow: 15px 0 45px rgba(0,0,0,.45);
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition: transform .28s cubic-bezier(.2,.8,.2,1), visibility .28s;
+    overflow-y: auto;
+}
+
+.pos-sidebar.is-open {
+    transform: translateX(0);
+    visibility: visible;
+}
+
+.sidebar-header {
+    min-height: 76px;
+    padding: 16px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #403836;
+}
+
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.sidebar-logo {
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(145deg, #c02a2b, #7c1516);
+    border: 1px solid #e6dbbb;
+    color: #f1ead6;
+    border-radius: 12px;
+    font-size: 19px;
+    font-weight: 900;
+}
+
+.sidebar-brand strong,
+.sidebar-brand small {
+    display: block;
+}
+
+.sidebar-brand strong {
+    font: 700 16px/1.2 var(--k8-serif);
+}
+
+.sidebar-brand small {
+    margin-top: 4px;
+    font-size: 10px;
+    letter-spacing: 1.4px;
+    color: #e6dbbb;
+    opacity: .75;
+}
+
+.sidebar-close {
+    width: 36px;
+    height: 36px;
+    background: transparent;
+    color: #cfc6ae;
+    border: 1px solid #4a4340;
+    border-radius: 10px;
+    font-size: 23px;
+    cursor: pointer;
+}
+
+.sidebar-close:hover {
+    background: #3a3432;
+    color: #fff;
+}
+
+.sidebar-user {
+    margin: 18px 14px;
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #2e2927;
+    border: 1px solid #403836;
+    border-radius: 14px;
+}
+
+.sidebar-avatar {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    background: #a51e1f;
+    border: 2px solid #e6dbbb;
+    color: white;
+    border-radius: 50%;
+    font-weight: 800;
+}
+
+.sidebar-user strong,
+.sidebar-user small {
+    display: block;
+}
+
+.sidebar-user strong {
+    font-size: 13px;
+    color: #f1ead6;
+}
+
+.sidebar-user small {
+    margin-top: 4px;
+    font-size: 11px;
+    color: #cfc6ae;
+}
+
+.sidebar-navigation {
+    padding: 0 12px;
+}
+
+.sidebar-label {
+    display: block;
+    padding: 17px 10px 9px;
+    color: #e6dbbb;
+    opacity: .6;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.6px;
+}
+
+.sidebar-item {
+    width: 100%;
+    min-height: 46px;
+    padding: 0 12px;
+    margin: 3px 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: transparent;
+    color: #f1ead6;
+    border: 0;
+    border-radius: 12px;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background .18s ease, color .18s ease;
+}
+
+.sidebar-item:hover {
+    background: #3a3432;
+    color: white;
+}
+
+.sidebar-item.active {
+    background: #5a1a1a;
+    color: white;
+    box-shadow: inset 3px 0 #e6dbbb;
+}
+
+.sidebar-icon {
+    width: 23px;
+    text-align: center;
+    font-size: 18px;
+    color: #e6dbbb;
+}
+
+.sidebar-bottom {
+    margin-top: auto;
+    padding: 14px 12px 18px;
+    border-top: 1px solid #403836;
+}
+
+.lock-item {
+    background: #2e2927;
+}
+
+.logout-item {
+    color: #ffc1b9;
+}
+
+.logout-item .sidebar-icon {
+    color: #ffc1b9;
+}
+
+.sidebar-footer {
+    padding: 17px 10px 0;
+    color: #cfc6ae;
+    font-size: 11px;
+    line-height: 1.7;
+}
+
+.sidebar-footer small {
+    color: #9c917a;
+}
+
+@media (max-width: 600px) {
+    .pos-sidebar {
+        width: 285px;
+    }
+
+    .menu-trigger {
+        width: 38px;
+        height: 38px;
+    }
+}
+</style>
+
 {% block head %}{% endblock %}
 </head>
+
 <body class="has-shell">
+
 <header>
-  <a class="brand" href="/manage/" accesskey="h" aria-label="Manager home"><img class="brand-mark" src="{% static 'core/logo-mark.png' %}?v=20261201" alt="POS logo"></a>
-  {% if "products.view" in perms %}<form class="hsearch" action="/manage/products/" method="get" role="search"><input type="search" name="q" data-header-search placeholder="Search products ( / )" aria-label="Search products" autocomplete="off"></form>{% endif %}
-  <span class="who"><span class="staff-name">{{ staff_name }} &middot;</span><a href="#" id="logout-link">Log out</a></span>
-  <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to light mode" title="Switch to light mode"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg></button>
+    <button type="button" class="menu-trigger" id="menu-open"
+        aria-label="Open navigation menu">
+    <span></span>
+    <span></span>
+    <span></span>
+</button>
+    <a class="brand" href="/manage/" accesskey="h" aria-label="Manager home">
+        <img class="brand-mark" src="{% static 'core/logo-mark.png' %}?v=20261201" alt="POS logo">
+    </a>
+
+    {% if "products.view" in perms %}
+    <form class="hsearch" action="/manage/products/" method="get" role="search">
+        <input type="search" name="q" data-header-search placeholder="Search products ( / )" aria-label="Search products" autocomplete="off">
+    </form>
+    {% endif %}
+
+    <span class="who">
+        <span class="staff-name">{{ staff_name }} &middot;</span>
+        <a href="#" id="logout-link">Log out</a>
+    </span>
+
+    <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to light mode" title="Switch theme">
+        <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>
+        </svg>
+        <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>
+        </svg>
+    </button>
 </header>
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+<aside class="pos-sidebar" id="pos-sidebar" aria-label="Quick menu">
+
+    <div class="sidebar-header">
+        <div class="sidebar-brand">
+            <div class="sidebar-logo">K8</div>
+            <div>
+                <strong>K8 Systems</strong>
+                <small>POS TERMINAL</small>
+            </div>
+        </div>
+
+        <button type="button" id="menu-close" class="sidebar-close" aria-label="Close menu">
+            &times;
+        </button>
+    </div>
+
+    <div class="sidebar-user">
+        <div class="sidebar-avatar">
+            {{ request.user.username|default:"C"|slice:":1"|upper }}
+        </div>
+        <div>
+            <strong>{{ request.user.username }}</strong>
+            <small>Cashier terminal</small>
+        </div>
+    </div>
+
+    <nav class="sidebar-navigation">
+
+        <span class="sidebar-label">WORKSPACE</span>
+
+        <button type="button" class="sidebar-item active" id="menu-sales">
+            <span class="sidebar-icon">▦</span>
+            <span>Current Sale</span>
+        </button>
+
+        <button type="button" class="sidebar-item" data-act="shift">
+            <span class="sidebar-icon">▥</span>
+            <span>Sales Summary</span>
+        </button>
+
+        <button type="button" class="sidebar-item" data-act="retrieve">
+            <span class="sidebar-icon">↻</span>
+            <span>Held Sales</span>
+        </button>
+
+        <span class="sidebar-label">TOOLS</span>
+
+        <button type="button" class="sidebar-item" data-act="search">
+            <span class="sidebar-icon">⌕</span>
+            <span>Product Search</span>
+        </button>
+
+        <button type="button" class="sidebar-item" data-act="help">
+            <span class="sidebar-icon">?</span>
+            <span>Help &amp; Shortcuts</span>
+        </button>
+
+        <button type="button" class="sidebar-item" id="sidebar-settings">
+            <span class="sidebar-icon">⚙</span>
+            <span>Settings</span>
+        </button>
+
+        <button type="button" class="sidebar-item" id="sidebar-concern">
+            <span class="sidebar-icon">!</span>
+            <span>Raise a Concern</span>
+        </button>
+
+    </nav>
+
+    <div class="sidebar-bottom">
+
+        <button type="button" class="sidebar-item lock-item" id="b-lock">
+            <span class="sidebar-icon">▣</span>
+            <span>Lock Terminal</span>
+        </button>
+
+        <button type="button" class="sidebar-item logout-item" id="b-logout">
+            <span class="sidebar-icon">⇥</span>
+            <span>Sign Out</span>
+        </button>
+
+        <div class="sidebar-footer">
+            K8 Systems POS<br>
+            <small>Secure cashier terminal</small>
+        </div>
+
+    </div>
+</aside>
+
 <nav class="sidebar" id="workspace-nav" aria-label="Main navigation">
-  <div class="sidebar-head">
-    <a class="sidebar-brand" href="/manage/" aria-label="Manager home"><img src="{% static 'core/logo-mark.png' %}?v=20261201" alt="POS logo"></a>
-    <button type="button" class="nav-close" id="nav-close" aria-label="Close navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-  </div>
-  <a class="nav{% if home_on %} on{% endif %}" href="/manage/"{% if home_on %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.home }}"/></svg><span class="label">Home</span></a>
-  {% for item in nav %}{% ifchanged item.group %}<div class="grp">{{ item.group }}</div>{% endifchanged %}<a class="nav{% if item.on %} on{% endif %}" href="{{ item.url }}" title="{{ item.label }}"{% if item.on %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ item.icon }}"/></svg><span class="label">{{ item.label }}</span></a>{% endfor %}
+    <div class="sidebar-head">
+        <a class="sidebar-brand" href="/manage/" aria-label="Manager home">
+            <img src="{% static 'core/logo-mark.png' %}?v=20261201" alt="POS logo">
+        </a>
+        <button type="button" class="nav-close" id="nav-close" aria-label="Close navigation">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18"/>
+            </svg>
+        </button>
+    </div>
+
+    <a class="nav{% if home_on %} on{% endif %}" href="/manage/"{% if home_on %} aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.home }}"/></svg>
+        <span class="label">Home</span>
+    </a>
+
+    {% for item in nav %}
+        {% ifchanged item.group %}
+            <div class="grp">{{ item.group }}</div>
+        {% endifchanged %}
+        <a class="nav{% if item.on %} on{% endif %}" href="{{ item.url }}" title="{{ item.label }}"{% if item.on %} aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ item.icon }}"/></svg>
+            <span class="label">{{ item.label }}</span>
+        </a>
+    {% endfor %}
 </nav>
+
 <button type="button" class="nav-scrim" id="nav-scrim" aria-label="Close navigation" tabindex="-1"></button>
+
 <nav class="bottom-nav" aria-label="Quick navigation">
-  <a href="/manage/"{% if home_on %} class="on" aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.home }}"/></svg>Home</a>
-  <a href="{% if 'products.view' in perms %}/manage/products/{% else %}/manage/{% endif %}"{% if quick_search_on %} class="on" aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.search }}"/></svg>Search</a>
-  <a href="{% if 'stock.view' in perms %}/manage/stock/?low=1{% else %}/manage/{% endif %}"{% if quick_alerts_on %} class="on" aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.bell }}"/></svg>Alerts</a>
-  <button type="button" id="mobile-nav-toggle" aria-expanded="false" aria-controls="workspace-nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.menu }}"/></svg>More</button>
+    <a href="/manage/"{% if home_on %} class="on" aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.home }}"/></svg>
+        Home
+    </a>
+
+    <a href="{% if 'products.view' in perms %}/manage/products/{% else %}/manage/{% endif %}"{% if quick_search_on %} class="on" aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.search }}"/></svg>
+        Search
+    </a>
+
+    <a href="{% if 'stock.view' in perms %}/manage/stock/?low=1{% else %}/manage/{% endif %}"{% if quick_alerts_on %} class="on" aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.bell }}"/></svg>
+        Alerts
+    </a>
+
+    <button type="button" id="mobile-nav-toggle" aria-expanded="false" aria-controls="workspace-nav">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.menu }}"/></svg>
+        More
+    </button>
 </nav>
-{% if messages %}<div class="toasts" aria-live="polite">{% for m in messages %}<div class="toast {{ m.tags }}" role="status">{{ m }}</div>{% endfor %}</div>{% endif %}
+
+{% if messages %}
+<div class="toasts" aria-live="polite">
+    {% for m in messages %}
+    <div class="toast {{ m.tags }}" role="status">{{ m }}</div>
+    {% endfor %}
+</div>
+{% endif %}
+
 <main>
-  {% block content %}{% endblock %}
-  <p class="muted noprint kbd-hints" style="margin-top:34px">Keys: <kbd>/</kbd> search &nbsp; <kbd>Alt</kbd>+<kbd>H</kbd> home &nbsp; <kbd>Esc</kbd> back &nbsp; <kbd>Enter</kbd> submit</p>
+    {% block content %}{% endblock %}
+
+    <p class="muted noprint kbd-hints" style="margin-top:34px">
+        Keys:
+        <kbd>/</kbd> search &nbsp;
+        <kbd>Alt</kbd>+<kbd>H</kbd> home &nbsp;
+        <kbd>Esc</kbd> back &nbsp;
+        <kbd>Enter</kbd> submit
+    </p>
 </main>
+
 <script>
 (function () {
-  var csrf = (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || [])[1] || "";
-  var menuButton = document.getElementById("mobile-nav-toggle");
-  var nav = document.getElementById("workspace-nav");
-  var scrim = document.getElementById("nav-scrim");
-  var closeButton = document.getElementById("nav-close");
-  function closeMenu() {
-    nav.classList.remove("is-open");
-    scrim.classList.remove("is-open");
-    menuButton.setAttribute("aria-expanded", "false");
-  }
-  menuButton.addEventListener("click", function () {
-    var open = menuButton.getAttribute("aria-expanded") !== "true";
-    nav.classList.toggle("is-open", open);
-    scrim.classList.toggle("is-open", open);
-    menuButton.setAttribute("aria-expanded", open ? "true" : "false");
-    var firstLink = nav.querySelector("a");
-    if (open) {
-      Array.prototype.forEach.call(nav.querySelectorAll("a.nav"), function (link, index) {
-        link.style.setProperty("--nav-delay", (index * 28) + "ms");
-      });
-      if (firstLink) firstLink.focus();
+    "use strict";
+
+    var csrf = (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || [])[1] || "";
+    var menuButton = document.getElementById("mobile-nav-toggle");
+    var nav = document.getElementById("workspace-nav");
+    var scrim = document.getElementById("nav-scrim");
+    var closeButton = document.getElementById("nav-close");
+
+    function closeMenu() {
+        if (!nav || !scrim || !menuButton) return;
+
+        nav.classList.remove("is-open");
+        scrim.classList.remove("is-open");
+        menuButton.setAttribute("aria-expanded", "false");
     }
-  });
-  closeButton.addEventListener("click", function () {
-    closeMenu();
-    menuButton.focus();
-  });
-  scrim.addEventListener("click", closeMenu);
-  nav.addEventListener("click", function (e) {
-    if (e.target.closest("a")) closeMenu();
-  });
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && menuButton.getAttribute("aria-expanded") === "true") {
-      closeMenu();
-      menuButton.focus();
+
+    if (menuButton && nav && scrim) {
+        menuButton.addEventListener("click", function () {
+            var open = menuButton.getAttribute("aria-expanded") !== "true";
+
+            nav.classList.toggle("is-open", open);
+            scrim.classList.toggle("is-open", open);
+            menuButton.setAttribute("aria-expanded", open ? "true" : "false");
+
+            if (open) {
+                Array.prototype.forEach.call(nav.querySelectorAll("a.nav"), function (link, index) {
+                    link.style.setProperty("--nav-delay", (index * 28) + "ms");
+                });
+
+                var firstLink = nav.querySelector("a");
+                if (firstLink) firstLink.focus();
+            }
+        });
+
+        scrim.addEventListener("click", closeMenu);
+
+        nav.addEventListener("click", function (e) {
+            if (e.target.closest("a")) closeMenu();
+        });
+
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape" && menuButton.getAttribute("aria-expanded") === "true") {
+                closeMenu();
+                menuButton.focus();
+            }
+        });
     }
-  });
-  document.getElementById("logout-link").addEventListener("click", function (e) {
-    e.preventDefault();
-    fetch("/api/auth/logout/", { method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": decodeURIComponent(csrf), "Content-Type": "application/json" }, body: "{}" })
-      .then(function () { location.href = "/app/manager/"; });
-  });
-  document.addEventListener("keydown", function (e) {
-    var tag = (e.target.tagName || "").toLowerCase();
-    var typing = tag === "input" || tag === "textarea" || tag === "select";
-    if (e.key === "/" && !typing) { var s = document.querySelector("[data-search]") || document.querySelector("[data-header-search]"); if (s) { e.preventDefault(); s.focus(); s.select(); } }
-    if (e.key === "Escape") { var b = document.querySelector("[data-back]"); if (b && !typing) { location.href = b.getAttribute("href"); } else if (typing) { e.target.blur(); } }
-  });
-  var first = document.querySelector("[data-autofocus]"); if (first) first.focus();
+
+    if (closeButton) {
+        closeButton.addEventListener("click", function () {
+            closeMenu();
+            if (menuButton) menuButton.focus();
+        });
+    }
+
+    var logoutLink = document.getElementById("logout-link");
+
+    if (logoutLink) {
+        logoutLink.addEventListener("click", function (e) {
+            e.preventDefault();
+
+            logoutLink.style.opacity = ".6";
+            logoutLink.style.pointerEvents = "none";
+
+            fetch("/api/auth/logout/", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    "X-CSRFToken": decodeURIComponent(csrf),
+                    "Content-Type": "application/json"
+                },
+                body: "{}"
+            })
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error("Logout failed");
+                }
+                location.href = "/app/manager/";
+            })
+            .catch(function () {
+                logoutLink.style.opacity = "1";
+                logoutLink.style.pointerEvents = "";
+                alert("Unable to log out. Please try again.");
+            });
+        });
+    }
+
+    document.addEventListener("keydown", function (e) {
+        var tag = (e.target.tagName || "").toLowerCase();
+        var typing = tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable;
+
+        if (e.key === "/" && !typing) {
+            var search = document.querySelector("[data-search]") || document.querySelector("[data-header-search]");
+
+            if (search) {
+                e.preventDefault();
+                search.focus();
+                if (typeof search.select === "function") search.select();
+            }
+        }
+
+        if (e.key === "Escape") {
+            var back = document.querySelector("[data-back]");
+
+            if (back && !typing) {
+                location.href = back.getAttribute("href");
+            } else if (typing) {
+                e.target.blur();
+            }
+        }
+    });
+
+    var first = document.querySelector("[data-autofocus]");
+    if (first) first.focus();
 })();
+</script>
+
+<script>
+(function () {
+    "use strict";
+
+    if (!window.CamScan) return;
+
+    document.querySelectorAll("[data-camera-scan]").forEach(function (input) {
+        CamScan.attach(input);
+    });
+})();
+
 </script>
 <script>
 (function () {
-  if (!window.CamScan) return;
-  document.querySelectorAll("[data-camera-scan]").forEach(function (input) {
-    CamScan.attach(input);
-  });
+    var sidebar = document.getElementById("pos-sidebar");
+    var backdrop = document.getElementById("sidebar-backdrop");
+    var openBtn = document.getElementById("menu-open");
+    var closeBtn = document.getElementById("menu-close");
+    if (!sidebar || !backdrop || !openBtn) return;
+
+    function openSidebar() {
+        sidebar.classList.add("is-open");
+        backdrop.classList.add("visible");
+    }
+
+    function closeSidebar() {
+        sidebar.classList.remove("is-open");
+        backdrop.classList.remove("visible");
+    }
+
+    openBtn.addEventListener("click", openSidebar);
+    if (closeBtn) closeBtn.addEventListener("click", closeSidebar);
+    backdrop.addEventListener("click", closeSidebar);
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") closeSidebar();
+    });
+
+    /* "Current Sale": only focus the scan box if this page has one (the POS page does, manager pages do not) */
+    var salesItem = document.getElementById("menu-sales");
+    if (salesItem) {
+        salesItem.addEventListener("click", function () {
+            closeSidebar();
+            var scan = document.getElementById("scan");
+            if (scan) scan.focus();
+        });
+    }
+
+    document.querySelectorAll("#pos-sidebar [data-act]").forEach(function (button) {
+        button.addEventListener("click", closeSidebar);
+    });
+
+    /* Sign Out in the slide-out menu reuses the header Log out link */
+    var signOut = document.getElementById("b-logout"), headerLogout = document.getElementById("logout-link");
+    if (signOut && headerLogout) {
+        signOut.addEventListener("click", function () { closeSidebar(); headerLogout.click(); });
+    }
 })();
 </script>
+
 </body>
 </html>

@@ -31,7 +31,7 @@ class ShopSettings(SingletonModel):
     POLICY_RESUME = "RESUME_OPEN_SHIFT"
     POLICY_CASHIER_LOGIN = "CASHIER_LOGIN"
 
-    shop_name = models.CharField(max_length=120, default="My Wines & Spirits")
+    shop_name = models.CharField(max_length=120, default="Dragon Annex")
     address = models.CharField(max_length=250, blank=True)
     phone = models.CharField(max_length=60, blank=True)
     email = models.EmailField(blank=True)

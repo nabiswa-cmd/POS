@@ -8,18 +8,63 @@
 <link rel="icon" type="image/png" sizes="32x32" href="{% static 'core/icons/icon-32.png' %}">
 <link rel="apple-touch-icon" href="{% static 'core/apple-touch-icon.png' %}">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#321516">
+<meta name="theme-color" content="#231f1e">
 <link rel="stylesheet" href="{% static 'core/theme.css' %}?v=20261204">
+<link rel="stylesheet" href="{% static 'core/premium.css' %}?v=k8-1">
 <script src="{% static 'core/theme.js' %}"></script>
 <link rel="stylesheet" href="{% static 'core/posloader.css' %}?v=20261202">
 <script src="{% static 'core/posloader.js' %}?v=20261203"></script>
 <script src="{% static 'core/pwa.js' %}" defer></script>
 <style>
+  /* ===== Wine Cannon theme: parchment, cannon red, charcoal =====
+     Light by default; dark when <html data-theme="dark"> (theme.js). */
+  body.auth{
+    --a-bg:#e9e1c9;--a-card:#fbf8ee;--a-field:#fff;--a-text:#231f1e;--a-muted:#6b6154;--a-line:#ddd2b4;--a-line-strong:#b3a583;
+    --a-red:#a51e1f;--a-red-hi:#b3372f;--a-gold:#e6dbbb;--a-soft:#f2d9d0;--a-ok:#2f7a57;--a-bad:#a51e1f;
+    --a-serif:'Minion Pro','Palatino Linotype',Georgia,serif;--a-sans:"Inter","Segoe UI",system-ui,sans-serif;
+    margin:0;min-height:100vh;background:var(--a-bg);color:var(--a-text);font-family:var(--a-sans);-webkit-font-smoothing:antialiased}
+  [data-theme="dark"] body.auth{
+    --a-bg:#161313;--a-card:#231f1e;--a-field:#161313;--a-text:#f1ead6;--a-muted:#c4baa0;--a-line:#403836;--a-line-strong:#6f6461;
+    --a-red:#a51e1f;--a-red-hi:#c02a2b;--a-soft:#5a1a1a;--a-ok:#a5e6bf;--a-bad:#ffc1b9}
+
+  body.auth main.auth{position:relative;width:min(440px,92vw);margin:6vh auto;padding:30px 28px 26px;background:var(--a-card);color:var(--a-text);
+    border:1px solid var(--a-line);border-top:4px solid var(--a-red);border-radius:18px;box-shadow:0 18px 48px rgba(35,31,30,.18)}
+  body.auth .auth-logo{display:flex;justify-content:center;margin-bottom:10px}
+  body.auth .auth-logo img{max-height:64px;width:auto;max-width:70%;object-fit:contain}
+  body.auth h1{margin:6px 0 2px;text-align:center;font:700 26px/1.2 var(--a-serif);color:var(--a-text)}
+  body.auth h1::after{content:"";display:block;width:48px;height:3px;margin:10px auto 0;border-radius:2px;background:var(--a-red)}
+  body.auth .shop{margin:10px 0 18px;text-align:center;font-size:13px;color:var(--a-muted)}
+  body.auth .step{margin:0 0 10px;font:800 11px var(--a-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--a-red)}
+  [data-theme="dark"] body.auth .step{color:var(--a-gold)}
+  body.auth .hint{margin:0 0 10px;font-size:13px;color:var(--a-muted)}
+  body.auth label{display:block;margin:14px 0 5px;font-size:12px;font-weight:600;color:var(--a-muted)}
+  body.auth input,body.auth select{width:100%;min-height:46px;padding:0 14px;font:16px var(--a-sans);color:var(--a-text);background:var(--a-field);
+    border:1px solid var(--a-line-strong);border-radius:12px;outline:0;transition:border-color .15s,box-shadow .15s}
+  body.auth input:focus,body.auth select:focus{border-color:var(--a-red);box-shadow:0 0 0 3px rgba(165,30,31,.18)}
+  body.auth button,body.auth main.auth a.btn,body.auth #s-ready a{display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;margin:14px 0 0;padding:0 16px;
+    border:1px solid var(--a-red);border-radius:12px;background:var(--a-red);color:#fff;font:700 14px var(--a-sans);text-decoration:none;cursor:pointer;transition:background .15s,transform .08s}
+  body.auth button:hover,body.auth main.auth a.btn:hover,body.auth #s-ready a:hover{background:var(--a-red-hi);border-color:var(--a-red-hi)}
+  body.auth button:active{transform:scale(.98)}
+  body.auth button.ghost,body.auth a.btn.ghost{background:transparent;color:var(--a-text);border-color:var(--a-line-strong)}
+  body.auth button.ghost:hover,body.auth a.btn.ghost:hover{background:var(--a-soft);border-color:var(--a-red);color:var(--a-text)}
+  body.auth button:focus-visible,body.auth a:focus-visible{outline:3px solid var(--a-gold);outline-offset:2px}
+  body.auth .msg{min-height:20px;margin-top:12px;font-size:14px;color:var(--a-bad)}
+  body.auth .msg.ok{color:var(--a-ok)}
+  body.auth #h-perms{margin:8px 0 0;padding-left:20px;font-size:14px}
+  body.auth .theme-toggle.floating{position:fixed;top:16px;right:16px;z-index:10;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin:0;padding:0;
+    background:var(--a-card);color:var(--a-text);border:1px solid var(--a-line-strong);border-radius:12px}
+  body.auth .theme-toggle.floating:hover{background:var(--a-soft);border-color:var(--a-red)}
+  body.auth .theme-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  body.auth .theme-toggle .i-sun{display:none}
+  [data-theme="dark"] body.auth .theme-toggle .i-moon{display:none}
+  [data-theme="dark"] body.auth .theme-toggle .i-sun{display:block}
+
   /* Till picker shown on every step after the supervisor step */
   main.auth .tillpick{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
   main.auth .tillpick button,main.auth .tillpick button.ghost{margin:0;width:auto;flex:1;padding:11px 10px}
   main.auth .tillpick button[aria-pressed="true"]{cursor:default}
-  main.auth .tillpick button.ghost{color:var(--text)}
+  main.auth .tillpick button.ghost{color:var(--a-text)}
+  @media (prefers-reduced-motion:reduce){body.auth *{transition:none!important}}
 </style>
 </head>
 <body class="auth">
@@ -42,7 +87,6 @@
     <input id="a-secret" type="password" autocomplete="off">
     <button type="submit">Authorize POS</button>
     <div class="msg" id="m-authorize" role="alert"></div>
-    <p class="hint"> </p>
   </form>
 
   <!-- POS step 2: cashier login -->
@@ -154,8 +198,8 @@
       if (s.locked_shift) {
         lockedTillNo = Number(s.locked_shift.till);
         tillNo = lockedTillNo;
-        $("authorized-note").textContent = "  s " + s.locked_shift.cashier +
-          " to resume this locked till. Supervisor authorization is not required.";
+        $("authorized-note").textContent = "This till is locked. Sign in as " + s.locked_shift.cashier +
+          " to resume it. Supervisor authorization is not required.";
       }
       if (cashierLoginWithoutSupervisor && lockedTillNo === null) {
         $("cashier-step-label").textContent = "Step 1 of 2: Cashier login";

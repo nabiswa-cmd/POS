@@ -96,12 +96,19 @@ class ReceivingItemForm(forms.Form):
     cost_per_pack = forms.DecimalField(min_value=Decimal("0"), max_digits=12, decimal_places=2, required=False,
                                        label="Cost per pack (from invoice)",
                                        help_text="Leave blank to use the product's expected cost.")
+    expiry_date = forms.DateField(required=False, label="Expiry date (if printed on the batch)",
+                                  widget=forms.DateInput(attrs={"type": "date"}))
 
     def clean(self):
         data = super().clean()
         text = (data.get("code") or "").strip()
         if not text:
             return data
+        from catalog import codes
+        scan_metadata = codes.parse_gs1(text)
+        if not data.get("expiry_date") and scan_metadata.get("expiry_date"):
+            from datetime import date
+            data["expiry_date"] = date.fromisoformat(scan_metadata["expiry_date"])
         hit = catalog_services.find_by_code(text, include_inactive=True)
         product = packaging = None
         if hit:

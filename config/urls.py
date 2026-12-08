@@ -20,6 +20,7 @@ admin.site.site_header = "Wines & Spirits POS: Manager Admin"
 admin.site.site_title = "POS Admin"
 
 urlpatterns = [
+    path("intelligence/", include("k8_intelligence.urls")),
     path("", mpesa_views.root_c2b_callback, name="mpesa-root-c2b"),
     path("admin/", admin.site.urls),
     path("pos/sell/", sales_views.pos_page, name="pos-sell"),

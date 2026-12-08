@@ -240,7 +240,7 @@ def receiving_detail(request, pk):
                     services.add_receiving_item(
                         receiving, request.user, product=d["product"], packaging=d["packaging"],
                         qty_good=d["qty_good"], qty_damaged=d["qty_damaged"], qty_missing=d["qty_missing"],
-                        cost_per_pack=d.get("cost_per_pack"))
+                        cost_per_pack=d.get("cost_per_pack"), expiry_date=d.get("expiry_date"))
                     messages.success(request, f"Added {d['product'].name}. Scan the next product.")
                     return redirect("receiving-detail", pk=pk)
             elif action == "remove_item":

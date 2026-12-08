@@ -558,9 +558,21 @@ def api_scan(request, data):
     if receiving_scan and not request.user.can("stock.receive"):
         return JsonResponse({"ok": False, "error": "Not allowed."}, status=403)
     raw_code = data.get("code", "")
+    scan_metadata = codes.parse_gs1(raw_code)
     hit = services.find_by_code(raw_code, include_inactive=receiving_scan)
     if hit:
-        return JsonResponse({"ok": True, "item": _product_json(hit.product, hit.packaging, hit.code)})
+        product = hit.product
+        reference_price = None
+        # A local barcode match is authoritative. During receiving only, try one cached public lookup
+        # when its image is missing; never overwrite the shop's product name or approved selling price.
+        if receiving_scan and not product.image_url:
+            product, reference_price = services.enrich_missing_product_image(
+                product, raw_code, request.user, ip=client_ip(request))
+        response = {"ok": True, "item": _product_json(product, hit.packaging, hit.code),
+                    "scan": scan_metadata}
+        if reference_price:
+            response["online_reference_price"] = reference_price
+        return JsonResponse(response)
 
     try:
         imported = services.import_external_product(raw_code, request.user, ip=client_ip(request))
@@ -582,13 +594,23 @@ def api_scan(request, data):
             warning = getattr(product, "_external_metadata_warning", "")
             if warning:
                 message += f" {warning}"
+            external_details = getattr(product, "_external_lookup_details", {}) or {}
+            reference_price = None
+            if external_details.get("reference_price") is not None:
+                reference_price = {"amount": str(external_details["reference_price"]),
+                                   "currency": external_details.get("reference_price_currency") or "unknown",
+                                   "source": external_details.get("source", "public product database")}
             return JsonResponse({"ok": True, "external_import": True, "needs_setup": True,
-                                 "message": message, "item": _product_json(product, code=code)})
+                                 "message": message, "item": _product_json(product, code=code),
+                                 "scan": scan_metadata, "online_reference_price": reference_price})
         hit = services.find_by_code(raw_code)
         if hit:
-            return JsonResponse({"ok": True, "item": _product_json(hit.product, hit.packaging, hit.code)})
+            return JsonResponse({"ok": True, "item": _product_json(hit.product, hit.packaging, hit.code),
+                                 "scan": scan_metadata})
 
-    return JsonResponse(services.unknown_code_response(request.user, raw_code), status=404)
+    unknown = services.unknown_code_response(request.user, raw_code)
+    unknown["scan"] = scan_metadata
+    return JsonResponse(unknown, status=404)
 
 
 @require_GET

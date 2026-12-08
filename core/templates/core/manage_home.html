@@ -1,5 +1,68 @@
 {% extends "core/base.html" %}{% block title %}Home{% endblock %}
 {% block content %}
+<style>
+/* ===== Wine Cannon theme for the manager home: parchment, cannon red, charcoal =====
+   Scoped to .wc so it cannot leak into the rest of the site.
+   Light by default; dark when <html data-theme="dark"> (same switch the POS uses). */
+.wc{--wc-bg:#e9e1c9;--wc-card:#fbf8ee;--wc-panel:#f3ecd9;--wc-text:#231f1e;--wc-muted:#6b6154;--wc-line:#ddd2b4;--wc-line-strong:#b3a583;
+  --wc-red:#a51e1f;--wc-red-hi:#b3372f;--wc-gold:#e6dbbb;--wc-zebra:#f1ead4;--wc-green:#2f7a57;--wc-amber:#b8923a;
+  --wc-serif:'Minion Pro','Palatino Linotype',Georgia,serif;--wc-sans:"Inter","Segoe UI",system-ui,sans-serif;
+  color:var(--wc-text);font-family:var(--wc-sans)}
+[data-theme="dark"] .wc{--wc-bg:#161313;--wc-card:#231f1e;--wc-panel:#1d1919;--wc-text:#f1ead6;--wc-muted:#c4baa0;--wc-line:#403836;--wc-line-strong:#6f6461;
+  --wc-zebra:#252020;--wc-red:#a51e1f;--wc-red-hi:#c02a2b;--wc-amber:#e6dbbb;--wc-green:#5fbf8f}
+.wc *{box-sizing:border-box}
+.wc h1{margin:0 0 4px;font:700 30px/1.15 var(--wc-serif);letter-spacing:.01em;color:var(--wc-text)}
+.wc h1::after{content:"";display:block;width:56px;height:3px;margin-top:10px;border-radius:2px;background:var(--wc-red)}
+.wc>h2{margin:12px 0 20px;font:500 15px var(--wc-sans);color:var(--wc-muted)}
+
+/* dashboard row */
+.wc .dash{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;margin-bottom:20px}
+.wc .dash.no-sales{grid-template-columns:minmax(0,1fr)}
+
+/* hero: cannon red with a parchment edge */
+.wc .hero{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:24px;border-radius:18px;
+  background:linear-gradient(145deg,#c02a2b,#7c1516);border:2px solid var(--wc-gold);color:#f1ead6;box-shadow:0 14px 34px rgba(80,15,15,.28)}
+.wc .hero .lbl{font:700 11px var(--wc-sans);letter-spacing:.2em;text-transform:uppercase;color:var(--wc-gold);opacity:.9}
+.wc .hero .big{font:700 clamp(34px,5vw,52px)/1.05 var(--wc-serif);font-variant-numeric:tabular-nums;color:#fff}
+.wc .hero .delta{font-size:13px;color:#f6d9cf}
+
+/* needs-attention card */
+.wc .dash-card{padding:20px;border-radius:18px;background:var(--wc-card);border:1px solid var(--wc-line);box-shadow:0 6px 20px rgba(35,31,30,.08)}
+.wc .dash-card h2{margin:0 0 12px;padding:0 0 10px;font:700 18px var(--wc-serif);color:var(--wc-text);border-bottom:2px solid var(--wc-red)}
+.wc .attn{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 12px;border-radius:12px}
+.wc .attn:nth-of-type(even){background:var(--wc-zebra)}
+.wc .attn p{margin:0;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:var(--wc-text)}
+.wc .dot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:var(--wc-amber);box-shadow:0 0 0 3px rgba(184,146,58,.22)}
+.wc .dot.blue{background:var(--wc-green);box-shadow:0 0 0 3px rgba(47,122,87,.22)}
+.wc .dot.red{background:var(--wc-red);box-shadow:0 0 0 3px rgba(165,30,31,.24)}
+.wc .allgood{margin:6px 0 0;padding:14px;border-radius:12px;text-align:center;font-weight:600;color:var(--wc-green);background:var(--wc-zebra)}
+
+/* action buttons */
+.wc .btn,.wc .btn-action{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:38px;padding:0 16px;border-radius:10px;
+  background:var(--wc-red);border:1px solid var(--wc-red);color:#fff;font:700 13px var(--wc-sans);text-decoration:none;cursor:pointer;transition:background .15s,transform .08s}
+.wc .btn:hover,.wc .btn-action:hover{background:var(--wc-red-hi);border-color:var(--wc-red-hi);color:#fff}
+.wc .btn:active{transform:scale(.97)}
+.wc .btn:focus-visible,.wc .tile:focus-visible{outline:3px solid var(--wc-gold);outline-offset:2px}
+
+/* shortcut tiles */
+.wc .shortcuts{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.wc .tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:128px;padding:18px 12px;text-align:center;
+  border-radius:16px;background:var(--wc-card);border:1px solid var(--wc-line);border-bottom:4px solid var(--wc-line-strong);color:var(--wc-text);text-decoration:none;
+  transition:transform .15s,border-color .15s,box-shadow .15s}
+.wc .tile:hover{transform:translateY(-3px);border-color:var(--wc-red);border-bottom-color:var(--wc-red);box-shadow:0 12px 26px rgba(35,31,30,.14)}
+.wc .tile svg{width:34px;height:34px;fill:none;stroke:var(--wc-red);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.wc .tile b{font:700 14px/1.25 var(--wc-sans)}
+.wc .tile.main{background:var(--wc-red);border-color:var(--wc-gold);border-bottom-color:var(--wc-gold);color:#f1ead6}
+.wc .tile.main svg{stroke:var(--wc-gold)}
+.wc .tile.main:hover{background:var(--wc-red-hi)}
+.wc .tile .badge{position:absolute;top:10px;right:10px;padding:2px 9px;border-radius:99px;background:var(--wc-red);color:#fff;font:700 11px var(--wc-sans)}
+.wc .tile.main .badge{background:var(--wc-gold);color:#231f1e}
+
+@media (max-width:800px){.wc .dash{grid-template-columns:minmax(0,1fr)}.wc .attn{flex-wrap:wrap}}
+@media (prefers-reduced-motion:reduce){.wc *{transition:none!important}}
+</style>
+
+<div class="wc">
 <h1>{{ shop_name }}</h1>
 <h2>Your shop at a glance.</h2>
 <div class="dash{% if sales_today is None %} no-sales{% endif %}">
@@ -25,7 +88,9 @@
   {% if "products.view" in perms %}<a class="tile" href="/manage/products/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.tag }}"/></svg><b>Products</b></a>{% endif %}
   {% if "reports.sales.view" in perms or "reports.financial.view" in perms %}<a class="tile main" href="/manage/sales-report/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.reports }}"/></svg><b>Reports</b></a>{% endif %}
   {% if "reports.sales.view" in perms %}<a class="tile" href="/manage/charts/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.chart }}"/></svg><b>Sales trends</b></a>{% endif %}
+  {% if is_manager or "reports.sales.view" in perms or "reports.financial.view" in perms or "stock.view" in perms or "audit.view" in perms %}<a class="tile main" href="/intelligence/" aria-label="Open K8 Intelligence"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 14.2 9l6.2 2.2-6.2 2.2-2.2 6.2-2.2-6.2L3.6 11.2 9.8 9 12 2.8Z"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg><b>K8 Intelligence</b><span class="badge">AI</span></a>{% endif %}
   {% if "staff.manage" in perms %}<a class="tile" href="/manage/staff/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.people }}"/></svg><b>Add cashier or till supervisor</b></a>{% endif %}
   {% if is_manager %}<a class="tile" href="/admin/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.people }}"/></svg><b>Staff, roles &amp; settings</b></a>{% endif %}
+</div>
 </div>
 {% endblock %}

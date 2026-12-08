@@ -29,11 +29,19 @@ catalogue is always checked first. Sources are asked in this order and the first
 3. UPCitemdb (general products; the free tier allows roughly 100 lookups a day)
 4. Barcode Lookup (general products; requires an API key and may incur charges)
 
-If a match is found, the name, brand and scanned barcode are saved locally as an **inactive** product. A manager
-must review it, set its selling price, activate it and receive stock before it can be sold. Each barcode is asked
-of each source at most once every 6 hours when nothing is found. Internal shop codes and barcodes with a bad check
-digit are never sent out. If the shop server is offline the lookup stops straight away instead of waiting.
-Kenyan and local labels are often missing from every global catalogue, so your own product list stays the main source.
+If a match is found for an unknown barcode, the name, brand, image (when a source supplies one) and scanned
+barcode are saved locally as an **inactive** product. A manager must review it, set the shop's selling price,
+activate it and receive stock before it can be sold. During stock receiving, a known local product that has no
+image can also be enriched from an exact public GTIN match. The shop's name and approved selling price are never
+overwritten by public catalogue data. Each barcode lookup is cached for six hours. Internal shop codes and
+barcodes with a bad check digit are never sent out. If the shop server is offline, the lookup stops instead of
+waiting through the whole provider chain. Kenyan and local labels may be missing from global catalogues, so the
+shop catalogue remains the source of truth.
+
+GS1 QR/DataMatrix labels may contain more than a product identifier. The receiver extracts GTIN (AI 01),
+expiry date (AI 17), batch (AI 10) and serial (AI 21) when encoded. The expiry date is attached to the receiving
+batch/stock lot. An ordinary serial number alone is not generally searchable in a public product database; it
+must already be registered against the local product, or be accompanied by a GS1 GTIN.
 
 **When nothing is found:** a manager or owner sees an "Add this product" link next to the message. It opens the new
 product form with the barcode already filled in, so only the name and price need typing. A cashier is told to ask a manager.
@@ -49,9 +57,10 @@ environment using an xAI API key. Grok is only queried after the configured prod
 the barcode is sent to xAI, and its result is accepted only when it cites a web source and returns the exact
 barcode. Both paid services may incur charges. Database values are encrypted using `INTEGRATION_SETTINGS_KEY`.
 Then set `OPEN_FOOD_FACTS_ENABLED=true` in the shop environment and restart the server. That one switch controls
-every online source. To skip a source or change the order, edit `EXTERNAL_LOOKUP_PROVIDERS`
-(default `openfoodfacts,openproductsfacts,upcitemdb,barcodelookup,grok`). A network or provider error is shown instead of being
-reported as a local barcode miss; a source that is only rate-limited is skipped and the next one is tried.
+every online source. To skip a source or change the order, edit `EXTERNAL_LOOKUP_PROVIDERS` (default
+`openfoodfacts,openproductsfacts,upcitemdb`). Optional paid providers such as Barcode Lookup or the separate
+xAI Grok web-search fallback are not called unless explicitly added to that setting and configured with their
+own credentials. A provider that is rate-limited is skipped and the next enabled source is tried.
 
 ## Lock and sleep
 `Ctrl+Alt+L` (or the Lock & sleep button) locks the till, signs the cashier out and puts the computer to sleep.

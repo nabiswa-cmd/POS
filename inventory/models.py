@@ -129,6 +129,8 @@ class StockLot(models.Model):
     received_qty = models.PositiveIntegerField()
     remaining_qty = models.PositiveIntegerField()
     unit_cost = models.DecimalField(max_digits=12, decimal_places=4)
+    expiry_date = models.DateField(null=True, blank=True, db_index=True,
+                                   help_text="Expiry date printed on this received batch, when available.")
     received_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -184,6 +186,8 @@ class ReceivingItem(models.Model):
     qty_damaged = models.PositiveIntegerField(default=0, help_text="Packs damaged on arrival (not added to stock).")
     qty_missing = models.PositiveIntegerField(default=0, help_text="Packs on the delivery note but not delivered.")
     cost_per_pack = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0"))])
+    expiry_date = models.DateField(null=True, blank=True,
+                                   help_text="Expiry date printed on this batch, if supplied by the manufacturer.")
 
     class Meta:
         ordering = ["id"]

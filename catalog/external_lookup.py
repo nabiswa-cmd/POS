@@ -87,6 +87,21 @@ def _image_urls(value):
     return list(dict.fromkeys(url for item in value if (url := _clean_text(item, 1000))))[:5]
 
 
+def _reference_price(value, currency=""):
+    """Return an explicitly supplied public listing price, never a guessed shop selling price."""
+    if isinstance(value, dict):
+        currency = value.get("currency") or currency
+        value = value.get("price") or value.get("amount")
+    try:
+        amount = Decimal(str(value).replace(",", "").strip())
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    if not amount.is_finite() or amount <= 0 or amount > Decimal("1000000000"):
+        return None
+    return {"reference_price": str(amount.quantize(Decimal("0.01"))),
+            "reference_price_currency": _clean_text(currency or "unknown", 8).upper()}
+
+
 def _bottle_capacity_ml(*values):
     for value in values:
         for amount_text, unit in _VOLUME_RE.findall(str(value or "")):
@@ -167,6 +182,10 @@ def _upcitemdb_details(payload, requested_code, label="UPCitemdb"):
         details["image_urls"] = images
     if capacity is not None:
         details["bottle_capacity_ml"] = capacity
+    price_data = _reference_price(item.get("lowest_recorded_price") or item.get("price"),
+                                  item.get("currency") or item.get("price_currency") or "")
+    if price_data:
+        details.update(price_data)
     return details
 
 
@@ -205,6 +224,14 @@ def _barcodelookup_details(payload, requested_code, label="Barcode Lookup"):
             details["image_urls"] = images
         if capacity is not None:
             details["bottle_capacity_ml"] = capacity
+        stores = product.get("stores") if isinstance(product.get("stores"), list) else []
+        for store in stores:
+            if not isinstance(store, dict):
+                continue
+            price_data = _reference_price(store.get("price"), store.get("currency") or product.get("currency") or "")
+            if price_data:
+                details.update(price_data)
+                break
         return details
     raise ExternalLookupError(f"{label} returned a different barcode.")
 
@@ -558,6 +585,9 @@ def _merge_missing_metadata(primary, additional):
         primary["image_urls"] = additional["image_urls"]
     if primary.get("bottle_capacity_ml") is None and additional.get("bottle_capacity_ml") is not None:
         primary["bottle_capacity_ml"] = additional["bottle_capacity_ml"]
+    if primary.get("reference_price") is None and additional.get("reference_price") is not None:
+        primary["reference_price"] = additional["reference_price"]
+        primary["reference_price_currency"] = additional.get("reference_price_currency", "unknown")
 
 
 def lookup_barcode(raw_code):

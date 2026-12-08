@@ -3,11 +3,11 @@
 <p class="sub">Supplier: {{ r.supplier|default:"none recorded" }} &middot; Delivery note: {{ r.delivery_note|default:"-" }} &middot; Invoice: {{ r.invoice_ref|default:"-" }} &middot; Recorded by {{ r.created_by.display_name }}{% if r.decided_by %} &middot; {% if r.status == "REJECTED" %}Rejected{% else %}Approved{% endif %} by {{ r.decided_by.display_name }}{% endif %}</p>
 {% if r.decision_note %}<div class="msg error">Rejected: {{ r.decision_note }}</div>{% endif %}
 <p class="noprint"><a class="btn ghost" data-back href="/manage/receiving/">All deliveries</a> <a class="btn ghost" href="{% url 'receiving-print' r.pk %}" target="_blank">Print document</a></p>
-<table><tr><th>Product</th><th>Pack</th><th class="num">OK</th><th class="num">Damaged</th><th class="num">Missing</th><th class="num">Units added</th>{% if show_cost %}<th class="num">Cost / pack</th><th class="num">Line</th>{% endif %}{% if can_edit %}<th></th>{% endif %}</tr>
-{% for i in items %}<tr><td>{{ i.product.name }}<div class="muted">{{ i.product.sku }}</div></td><td>{% if i.packaging %}{{ i.packaging.name }} ({{ i.pack_size }}){% else %}single{% endif %}</td><td class="num">{{ i.qty_good }}</td><td class="num">{{ i.qty_damaged }}</td><td class="num">{{ i.qty_missing }}</td><td class="num">{{ i.good_units }}</td>
+<table><tr><th>Product</th><th>Pack</th><th class="num">OK</th><th class="num">Damaged</th><th class="num">Missing</th><th class="num">Units added</th><th>Expiry date</th>{% if show_cost %}<th class="num">Cost / pack</th><th class="num">Line</th>{% endif %}{% if can_edit %}<th></th>{% endif %}</tr>
+{% for i in items %}<tr><td>{{ i.product.name }}<div class="muted">{{ i.product.sku }}</div></td><td>{% if i.packaging %}{{ i.packaging.name }} ({{ i.pack_size }}){% else %}single{% endif %}</td><td class="num">{{ i.qty_good }}</td><td class="num">{{ i.qty_damaged }}</td><td class="num">{{ i.qty_missing }}</td><td class="num">{{ i.good_units }}</td><td>{{ i.expiry_date|date:"d M Y"|default:"—" }}</td>
 {% if show_cost %}<td class="num">{{ i.cost_per_pack }}</td><td class="num">{{ i.line_cost }}</td>{% endif %}
 {% if can_edit %}<td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove_item"><input type="hidden" name="item" value="{{ i.pk }}"><button class="ghost" type="submit">Remove</button></form></td>{% endif %}</tr>
-{% empty %}<tr><td colspan="9" class="muted">No products on this delivery yet.</td></tr>{% endfor %}
+{% empty %}<tr><td colspan="10" class="muted">No products on this delivery yet.</td></tr>{% endfor %}
 {% if show_cost and items %}<tr><td colspan="7" class="num"><b>Total</b></td><td class="num"><b>{{ total }}</b></td>{% if can_edit %}<td></td>{% endif %}</tr>{% endif %}</table>
 {% if can_edit %}<h2>Add a product</h2>
 <style>
@@ -19,13 +19,17 @@
   .receiving-product-option:hover,.receiving-product-option:focus-visible{background:var(--glass-hi)}
   .receiving-product-option small{display:block;color:var(--muted);font-size:12px}
   .receiving-search-status{padding:8px 12px;color:var(--muted);font-size:13px}
+  .receiving-lookup-product{display:flex;align-items:center;gap:12px;margin-top:8px}
+  .receiving-lookup-product img{width:76px;height:76px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:9px}
+  .receiving-lookup-product strong,.receiving-lookup-product small{display:block}
+  .receiving-lookup-product small{color:var(--muted);margin-top:3px}
 </style>
 <form method="post" id="receiving-item-form" class="card" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="add_item">{{ item_form.non_field_errors }}
 <div class="row"><div class="receiving-product-search">{{ item_form.code.label_tag }}<input type="text" id="id_code" name="code" value="{{ item_form.code.value|default:'' }}" data-autofocus data-camera-scan autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="receiving-product-results" placeholder="Search by product, brand, SKU or scan a barcode">
 <div id="receiving-product-results" role="listbox" aria-label="Matching products" hidden></div><div id="receiving-search-status" class="receiving-search-status" role="status" aria-live="polite" hidden></div>{{ item_form.code.errors }}</div>
 <div>{{ item_form.pack.label_tag }}{{ item_form.pack }}{{ item_form.pack.errors }}</div></div>
 <div id="receiving-lookup-result" class="msg" role="status" aria-live="polite" hidden></div>
-<div class="row"><div>{{ item_form.qty_good.label_tag }}{{ item_form.qty_good }}{{ item_form.qty_good.errors }}</div><div>{{ item_form.qty_damaged.label_tag }}{{ item_form.qty_damaged }}</div><div>{{ item_form.qty_missing.label_tag }}{{ item_form.qty_missing }}</div><div>{{ item_form.cost_per_pack.label_tag }}{{ item_form.cost_per_pack }}{{ item_form.cost_per_pack.errors }}</div></div>
+<div class="row"><div>{{ item_form.qty_good.label_tag }}{{ item_form.qty_good }}{{ item_form.qty_good.errors }}</div><div>{{ item_form.qty_damaged.label_tag }}{{ item_form.qty_damaged }}</div><div>{{ item_form.qty_missing.label_tag }}{{ item_form.qty_missing }}</div><div>{{ item_form.cost_per_pack.label_tag }}{{ item_form.cost_per_pack }}{{ item_form.cost_per_pack.errors }}</div><div>{{ item_form.expiry_date.label_tag }}{{ item_form.expiry_date }}{{ item_form.expiry_date.errors }}</div></div>
 <div class="help">Damaged and missing are recorded but never added to stock. Press Enter to add the line, then scan the next product.</div>
 <div class="actions"><button type="submit">Add line</button></div></form>
 <script>
@@ -131,6 +135,32 @@
     if (!form.contains(event.target)) closeProductResults();
   });
 
+  function showLookupResult(text, product) {
+    result.replaceChildren();
+    result.hidden = false;
+    result.className = "msg";
+    if (text) result.appendChild(document.createTextNode(text));
+    if (product && product.image) {
+      var row = document.createElement("div");
+      row.className = "receiving-lookup-product";
+      var image = document.createElement("img");
+      image.src = product.image;
+      image.alt = product.name || "Product image";
+      image.loading = "lazy";
+      image.onerror = function () { image.remove(); };
+      var details = document.createElement("div");
+      var name = document.createElement("strong");
+      var meta = document.createElement("small");
+      name.textContent = product.name || "Product identified";
+      meta.textContent = "SKU " + (product.sku || "—") + " · Current stock " + String(product.stock || 0);
+      details.appendChild(name);
+      details.appendChild(meta);
+      row.appendChild(image);
+      row.appendChild(details);
+      result.appendChild(row);
+    }
+  }
+
   function continueSubmit() {
     submitAfterLookup = true;
     form.requestSubmit();
@@ -140,7 +170,10 @@
   form.addEventListener("submit", function (event) {
     if (submitAfterLookup) return;
     var code = codeInput.value.trim();
-    if (!/^(?:\d{8}|\d{12}|\d{13}|\d{14})$/.test(code)) return;
+    var isBarcode = /^(?:\d{8}|\d{12}|\d{13}|\d{14})$/.test(code);
+    var isGs1Payload = /(?:\(01\)|(?:^|\/)01\/\d{14}|^01\d{14}|\]d2)/i.test(code);
+    var isScannerToken = !/\s/.test(code) && code.length >= 6;
+    if (!isBarcode && !isGs1Payload && !isScannerToken) return;
 
     event.preventDefault();
     result.hidden = false;
@@ -158,10 +191,26 @@
         return {status: response.status, data: data};
       });
     }).then(function (lookup) {
+      if (lookup.data.scan && lookup.data.scan.expiry_date) {
+        var expiryField = form.querySelector('[name="expiry_date"]');
+        if (expiryField && !expiryField.value) expiryField.value = lookup.data.scan.expiry_date;
+      }
+      var extra = [];
+      if (lookup.data.scan && lookup.data.scan.expiry_date) extra.push("Manufacturer-encoded expiry: " + lookup.data.scan.expiry_date + ".");
+      if (lookup.data.online_reference_price) {
+        extra.push("Online reference price: " + lookup.data.online_reference_price.amount + " " + lookup.data.online_reference_price.currency + " (reference only; it has not changed your shop selling price).");
+      }
       if (lookup.data.needs_setup) {
-        result.textContent = lookup.data.message;
+        showLookupResult(lookup.data.message + (extra.length ? " " + extra.join(" ") : ""), lookup.data.item);
         continueSubmit();
       } else if (lookup.data.ok || lookup.status === 404) {
+        if (lookup.data.item) {
+          showLookupResult((lookup.data.item.name || "Product identified") + ". " + extra.join(" "), lookup.data.item);
+        } else if (extra.length) {
+          showLookupResult(extra.join(" "));
+        } else {
+          result.hidden = true;
+        }
         continueSubmit();
       } else {
         result.className = "msg error";

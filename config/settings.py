@@ -1,3 +1,4 @@
+
 """Django settings for the Wines & Spirits POS (single shop, 1-2 tills)."""
 import os
 import sys
@@ -12,27 +13,38 @@ def _load_env_file(path: Path) -> None:
     """Minimal .env loader (no extra dependency). Real environment wins."""
     if not path.exists():
         return
+
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
+
         if not line or line.startswith("#") or "=" not in line:
             continue
+
         key, value = line.split("=", 1)
         value = value.strip()
+
         if value.startswith(("'", '"')):
             quote = value[0]
             closing_quote = value.find(quote, 1)
             value = value[1:closing_quote] if closing_quote >= 0 else value[1:].strip()
         else:
-            comment = next((index for index, char in enumerate(value)
-                            if char == "#" and index > 0 and value[index - 1].isspace()), None)
+            comment = next(
+                (
+                    index for index, char in enumerate(value)
+                    if char == "#" and index > 0 and value[index - 1].isspace()
+                ),
+                None,
+            )
             if comment is not None:
                 value = value[:comment].rstrip()
+
         os.environ.setdefault(key.strip(), value)
 
 
-# An installed shop keeps its settings outside the program folder (see docs/WINDOWS_INSTALL.md).
+# Load environment settings.
 if os.environ.get("WINESPOS_ENV_FILE"):
     _load_env_file(Path(os.environ["WINESPOS_ENV_FILE"]))
+
 _load_env_file(BASE_DIR / ".env")
 
 
@@ -41,7 +53,9 @@ def env(name, default=None):
 
 
 def env_bool(name, default=False):
-    return str(os.environ.get(name, str(default))).strip().lower() in ("1", "true", "yes", "on")
+    return str(os.environ.get(name, str(default))).strip().lower() in (
+        "1", "true", "yes", "on"
+    )
 
 
 def env_int(name, default):
@@ -51,38 +65,72 @@ def env_int(name, default):
         raise ImproperlyConfigured(f"{name} must be an integer")
 
 
-DEBUG = env_bool("DJANGO_DEBUG", False)
-OPEN_FOOD_FACTS_ENABLED = env_bool("OPEN_FOOD_FACTS_ENABLED", False)    # master switch for ALL online barcode lookups
+# ---------------------------------------------------------------------------
+# General configuration
+# ---------------------------------------------------------------------------
+
+DEBUG = env_bool("DJANGO_DEBUG", True)
+
+OPEN_FOOD_FACTS_ENABLED = env_bool("OPEN_FOOD_FACTS_ENABLED", True)
 BARCODE_LOOKUP_API_KEY = env("BARCODE_LOOKUP_API_KEY", "").strip()
 XAI_API_KEY = env("XAI_API_KEY", "").strip()
-# Which sources to ask, in order. Barcode Lookup may use paid API calls.
-EXTERNAL_LOOKUP_PROVIDERS = [name.strip().lower() for name in
-                             env("EXTERNAL_LOOKUP_PROVIDERS",
-                                 "openfoodfacts,openproductsfacts,upcitemdb,barcodelookup,grok").split(",")
-                             if name.strip()]
+GROQ_API_KEY = env("GROQ_API_KEY", "").strip()
+GROQ_MODEL = env("GROQ_MODEL", "openai/gpt-oss-120b").strip()
 
-SECRET_KEY = env("DJANGO_SECRET_KEY")
-if not SECRET_KEY:
-    if DEBUG:
-        SECRET_KEY = "dev-only-insecure-key-do-not-use-in-production"
-    else:
-        raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set (see .env.example)")
+EXTERNAL_LOOKUP_PROVIDERS = [
+    name.strip().lower()
+    for name in env(
+        "EXTERNAL_LOOKUP_PROVIDERS",
+        "openfoodfacts,openproductsfacts,upcitemdb",
+    ).split(",")
+    if name.strip()
+]
 
-ALLOWED_HOSTS = [h.strip() for h in env("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
-# More hosts can be added later from the Django admin (Server settings > EXTRA_ALLOWED_HOSTS) without editing this file.
+SECRET_KEY = env(
+    "DJANGO_SECRET_KEY",
+    "dev-only-insecure-key-do-not-use-in-production",
+)
+
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in env(
+        "DJANGO_ALLOWED_HOSTS",
+        "localhost,127.0.0.1",
+    ).split(",")
+    if host.strip()
+]
+
 EXTRA_ALLOWED_HOSTS = env("EXTRA_ALLOWED_HOSTS", "")
-for extra_host in [h.strip() for h in EXTRA_ALLOWED_HOSTS.split(",") if h.strip()]:
+
+for extra_host in [
+    host.strip()
+    for host in EXTRA_ALLOWED_HOSTS.split(",")
+    if host.strip()
+]:
     if extra_host not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(extra_host)
 
-# Online server behind HTTPS (Caddy / nginx). Set ONLINE_SERVER_HTTPS=true there so cookies are marked secure and
-# Django trusts the proxy's X-Forwarded-Proto header. Leave it false on the shop PC (plain http on the LAN).
+
+# ---------------------------------------------------------------------------
+# HTTPS configuration
+# ---------------------------------------------------------------------------
+
 if env_bool("ONLINE_SERVER_HTTPS", False):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     USE_X_FORWARDED_HOST = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-CSRF_TRUSTED_ORIGINS = [o.strip().rstrip("/") for o in env("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]   # a trailing / is tolerated
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in env("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
+
+# ---------------------------------------------------------------------------
+# Installed applications
+# ---------------------------------------------------------------------------
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -91,6 +139,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+
     "core",
     "accounts",
     "tills",
@@ -98,10 +147,16 @@ INSTALLED_APPS = [
     "inventory",
     "sales",
     "accounting",
+    "k8_intelligence",
 ]
 
+
+# ---------------------------------------------------------------------------
+# Middleware
+# ---------------------------------------------------------------------------
+
 MIDDLEWARE = [
-    "core.runtime.RuntimeSettingsMiddleware",        # applies the values the administrator saved in the database
+    "core.runtime.RuntimeSettingsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -111,6 +166,11 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+
+# ---------------------------------------------------------------------------
+# URLs and templates
+# ---------------------------------------------------------------------------
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -131,10 +191,31 @@ TEMPLATES = [
     },
 ]
 
-# --- Database -------------------------------------------------------------
-if env("DB_ENGINE", "postgres") == "sqlite":
-    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "dev.sqlite3"}}
-else:
+
+# ---------------------------------------------------------------------------
+# Database: LOCAL SQLITE
+# ---------------------------------------------------------------------------
+
+# The POS uses a local SQLite database.
+# No PostgreSQL installation or credentials are required.
+#
+# Database location:
+# POS/dev.sqlite3
+
+
+# Database: SQLite for development, PostgreSQL for production
+DB_ENGINE = env("DB_ENGINE", "sqlite").strip().lower()
+
+if DB_ENGINE == "sqlite":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "dev.sqlite3",
+            "OPTIONS": {"timeout": 20},
+        }
+    }
+
+elif DB_ENGINE in ("postgres", "postgresql"):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -145,123 +226,262 @@ else:
             "PORT": env("DB_PORT", "5432"),
         }
     }
-WINESPOS_PG_ADMIN_PASSWORD_FILE = Path(env("WINESPOS_PG_ADMIN_PASSWORD_FILE", ""))
+
+else:
+    raise ImproperlyConfigured(
+        f"Unsupported DB_ENGINE: {DB_ENGINE}"
+    )
+
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# --- Auth -----------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Authentication
+# ---------------------------------------------------------------------------
+
 AUTH_USER_MODEL = "accounts.User"
 LOGIN_URL = "/app/manager/"
 
-PASSWORD_HASHERS = ["django.contrib.auth.hashers.PBKDF2PasswordHasher"]
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher"
+]
+
 if env_bool("USE_ARGON2", False):
-    PASSWORD_HASHERS.insert(0, "django.contrib.auth.hashers.Argon2PasswordHasher")
-    PASSWORD_HASHERS.append("django.contrib.auth.hashers.PBKDF2PasswordHasher")
+    PASSWORD_HASHERS.insert(
+        0,
+        "django.contrib.auth.hashers.Argon2PasswordHasher",
+    )
+    PASSWORD_HASHERS.append(
+        "django.contrib.auth.hashers.PBKDF2PasswordHasher"
+    )
     PASSWORD_HASHERS = list(dict.fromkeys(PASSWORD_HASHERS))
 
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
-    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
-    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 8},
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"
+    },
 ]
 
 if "test" in sys.argv[1:2]:
-    # Real hashers are deliberately slow; tests create many users, so use a fast one there only.
-    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+    PASSWORD_HASHERS = [
+        "django.contrib.auth.hashers.MD5PasswordHasher"
+    ]
 
-# Idle session timeout: the cookie age is renewed on every request.
+
+# ---------------------------------------------------------------------------
+# Session and security settings
+# ---------------------------------------------------------------------------
+
 SESSION_COOKIE_AGE = env_int("SESSION_IDLE_MINUTES", 30) * 60
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Strict"
+
 CSRF_COOKIE_SAMESITE = "Strict"
+
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 
-# --- POS security policy --------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# POS security policy
+# ---------------------------------------------------------------------------
+
 MAX_TILLS = env_int("MAX_TILLS", 2)
 APPROVAL_TOKEN_MINUTES = env_int("APPROVAL_TOKEN_MINUTES", 2)
 POS_AUTH_MINUTES = env_int("POS_AUTH_MINUTES", 5)
+
 LOCKOUT_MAX_ATTEMPTS = env_int("LOCKOUT_MAX_ATTEMPTS", 5)
 LOCKOUT_MINUTES = env_int("LOCKOUT_MINUTES", 5)
+
 BIOMETRIC_ENABLED = env_bool("BIOMETRIC_ENABLED", False)
+
 DESKTOP_SHELL_SECRET = env("DESKTOP_SHELL_SECRET", "")
 INTEGRATION_SETTINGS_KEY = env("INTEGRATION_SETTINGS_KEY", "")
-# Discounts up to this share of a line need no approval for staff allowed to give discounts.
-ORDINARY_DISCOUNT_MAX_PERCENT = env_int("ORDINARY_DISCOUNT_MAX_PERCENT", 5)
 
-# --- Locale ---------------------------------------------------------------
+ORDINARY_DISCOUNT_MAX_PERCENT = env_int(
+    "ORDINARY_DISCOUNT_MAX_PERCENT",
+    5,
+)
+
+
+# ---------------------------------------------------------------------------
+# Locale
+# ---------------------------------------------------------------------------
+
 LANGUAGE_CODE = "en-ke"
 TIME_ZONE = "Africa/Nairobi"
+
 USE_I18N = True
 USE_TZ = True
+
+
+# ---------------------------------------------------------------------------
+# Static and media files
+# ---------------------------------------------------------------------------
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-# Uploaded product images live next to the app data, never inside the code folder.
 MEDIA_URL = "media/"
-MEDIA_ROOT = Path(env("WINESPOS_MEDIA_ROOT", str(BASE_DIR / "media")))
 
-# --- Backups (core/backup.py). Keep BACKUP_COPY_DIR on a different disk (USB drive or another PC's share). ---
-BACKUP_DIR = Path(env("WINESPOS_BACKUP_DIR", str(BASE_DIR / "backups")))
+MEDIA_ROOT = Path(
+    env("WINESPOS_MEDIA_ROOT", str(BASE_DIR / "media"))
+)
+
+
+# ---------------------------------------------------------------------------
+# Backups
+# ---------------------------------------------------------------------------
+
+BACKUP_DIR = Path(
+    env("WINESPOS_BACKUP_DIR", str(BASE_DIR / "backups"))
+)
+
 BACKUP_COPY_DIR = env("WINESPOS_BACKUP_COPY_DIR", "")
-BACKUP_KEEP = env_int("BACKUP_KEEP", 30)                 # newest ordinary backups kept; older ones are removed
-BACKUP_STALE_HOURS = env_int("BACKUP_STALE_HOURS", 26)   # the manager is warned when the newest is older than this
+
+BACKUP_KEEP = env_int("BACKUP_KEEP", 30)
+BACKUP_STALE_HOURS = env_int("BACKUP_STALE_HOURS", 26)
+
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
 
-# --- Shop <-> online server sync (core/sync.py). Every value here can be changed later in the Django admin
-# (Server settings); the .env value is only the starting point. -------------------------------------------------------
-SYNC_ENABLED = env_bool("SYNC_ENABLED", False)                   # shop PC: send backups to the online server
-SYNC_SERVER_URL = env("SYNC_SERVER_URL", "")                     # shop PC: https://pos.example.com (no trailing slash)
-SYNC_TOKEN = env("SYNC_TOKEN", "")                               # SAME long random text on the shop PC and the online server
-SYNC_INTERVAL_MINUTES = env_int("SYNC_INTERVAL_MINUTES", 30)     # shop PC: how often a new backup is made and sent
-SYNC_TIMEOUT_SECONDS = env_int("SYNC_TIMEOUT_SECONDS", 120)
-SYNC_PULL_MPESA = env_bool("SYNC_PULL_MPESA", True)              # shop PC: also fetch M-PESA payments each cycle
-SYNC_MAX_UPLOAD_MB = env_int("SYNC_MAX_UPLOAD_MB", 500)          # online server: refuse bigger uploads
-SYNC_INBOX_DIR = env("SYNC_INBOX_DIR", str(BASE_DIR / "sync_inbox"))   # online server: where received backups are kept
-SYNC_INBOX_KEEP = env_int("SYNC_INBOX_KEEP", 60)                 # online server: newest backups kept
-SYNC_TUNNEL_AUTHORIZED_KEYS = env("SYNC_TUNNEL_AUTHORIZED_KEYS", "")   # online server: file a new shop PC may add its tunnel key to (empty = off)
-SYNC_TUNNEL_PORT = env_int("SYNC_TUNNEL_PORT", 8021)             # online server: the port the tunnel listens on
 
-# --- Kenya tax: KRA eTIMS (see README, "VAT and eTIMS") -------------------------------------------
-# Secrets and device details come only from .env. ETIMS_MODE=off means receipts show the VAT breakdown
-# but are NOT tax invoices; nothing is sent to KRA and no KRA data is ever invented.
-ETIMS_MODE = env("ETIMS_MODE", "off").strip().lower()          # off | sandbox | live
+# ---------------------------------------------------------------------------
+# Shop <-> online server synchronization
+# ---------------------------------------------------------------------------
+
+SYNC_ENABLED = env_bool("SYNC_ENABLED", False)
+
+SYNC_SERVER_URL = env("SYNC_SERVER_URL", "")
+SYNC_TOKEN = env("SYNC_TOKEN", "")
+
+SYNC_INTERVAL_MINUTES = env_int("SYNC_INTERVAL_MINUTES", 30)
+SYNC_TIMEOUT_SECONDS = env_int("SYNC_TIMEOUT_SECONDS", 120)
+
+SYNC_PULL_MPESA = env_bool("SYNC_PULL_MPESA", True)
+
+SYNC_MAX_UPLOAD_MB = env_int("SYNC_MAX_UPLOAD_MB", 500)
+
+SYNC_INBOX_DIR = env(
+    "SYNC_INBOX_DIR",
+    str(BASE_DIR / "sync_inbox"),
+)
+
+SYNC_INBOX_KEEP = env_int("SYNC_INBOX_KEEP", 60)
+
+SYNC_TUNNEL_AUTHORIZED_KEYS = env(
+    "SYNC_TUNNEL_AUTHORIZED_KEYS",
+    "",
+)
+
+SYNC_TUNNEL_PORT = env_int("SYNC_TUNNEL_PORT", 8021)
+
+
+# ---------------------------------------------------------------------------
+# Kenya tax: KRA eTIMS
+# ---------------------------------------------------------------------------
+
+ETIMS_MODE = env("ETIMS_MODE", "off").strip().lower()
+
 if ETIMS_MODE not in ("off", "sandbox", "live"):
-    raise ImproperlyConfigured("ETIMS_MODE must be off, sandbox or live")
-ETIMS_INTEGRATION = env("ETIMS_INTEGRATION", "vscu").strip().lower()   # vscu (local JAR) | oscu (KRA online)
-ETIMS_BASE_URL = env("ETIMS_BASE_URL", "")                      # e.g. http://127.0.0.1:8088 for a local VSCU
+    raise ImproperlyConfigured(
+        "ETIMS_MODE must be off, sandbox or live"
+    )
+
+ETIMS_INTEGRATION = env(
+    "ETIMS_INTEGRATION",
+    "vscu",
+).strip().lower()
+
+ETIMS_BASE_URL = env("ETIMS_BASE_URL", "")
 ETIMS_BRANCH_ID = env("ETIMS_BRANCH_ID", "00")
 ETIMS_DEVICE_SERIAL = env("ETIMS_DEVICE_SERIAL", "")
-ETIMS_COMM_KEY = env("ETIMS_COMM_KEY", "")                      # OSCU communication key (secret)
+ETIMS_COMM_KEY = env("ETIMS_COMM_KEY", "")
+
 ETIMS_TIMEOUT_SECONDS = env_int("ETIMS_TIMEOUT_SECONDS", 8)
-# Where the QR on a signed receipt points. Placeholders: {tin} {bhf} {sign}. Empty = no QR is printed.
-ETIMS_QR_URL_TEMPLATE = env("ETIMS_QR_URL_TEMPLATE", "")
+
+ETIMS_QR_URL_TEMPLATE = env(
+    "ETIMS_QR_URL_TEMPLATE",
+    "",
+)
 
 
-# --- M-PESA (Safaricom Daraja). Secrets come only from .env. See README, "Phase 4A". -------------------
+# ---------------------------------------------------------------------------
+# M-PESA: Safaricom Daraja
+# ---------------------------------------------------------------------------
+
 MPESA_ENV = env("MPESA_ENV", "sandbox").strip().lower()
+
 if MPESA_ENV not in ("sandbox", "live"):
-    raise ImproperlyConfigured("MPESA_ENV must be sandbox or live")
+    raise ImproperlyConfigured(
+        "MPESA_ENV must be sandbox or live"
+    )
+
 MPESA = {
     "ENV": MPESA_ENV,
+
     "CONSUMER_KEY": env("MPESA_CONSUMER_KEY", ""),
     "CONSUMER_SECRET": env("MPESA_CONSUMER_SECRET", ""),
-    "SHORTCODE": env("MPESA_SHORTCODE", ""),            # Till: the STORE number. Paybill: the paybill number.
-    "TILL_NUMBER": env("MPESA_TILL_NUMBER", ""),        # Buy Goods till number (customers pay this)
+
+    "SHORTCODE": env("MPESA_SHORTCODE", ""),
+    "TILL_NUMBER": env("MPESA_TILL_NUMBER", ""),
+
     "PASSKEY": env("MPESA_PASSKEY", ""),
-    "ACCOUNT_TYPE": env("MPESA_ACCOUNT_TYPE", "till").strip().lower(),   # till | paybill
-    "CALLBACK_BASE_URL": env("MPESA_CALLBACK_BASE_URL", ""),             # public HTTPS address, no trailing slash
-    "CALLBACK_SECRET": env("MPESA_CALLBACK_SECRET", ""),                 # long random text inside the callback path
+
+    "ACCOUNT_TYPE": env(
+        "MPESA_ACCOUNT_TYPE",
+        "till",
+    ).strip().lower(),
+
+    "CALLBACK_BASE_URL": env(
+        "MPESA_CALLBACK_BASE_URL",
+        "",
+    ),
+
+    "CALLBACK_SECRET": env(
+        "MPESA_CALLBACK_SECRET",
+        "",
+    ),
+
     "TIMEOUT": env_int("MPESA_TIMEOUT_SECONDS", 12),
-    "INITIATOR_NAME": env("MPESA_INITIATOR_NAME", ""),
-    "SECURITY_CREDENTIAL": env("MPESA_SECURITY_CREDENTIAL", ""),
-    "ALLOWED_IPS": env("MPESA_ALLOWED_IPS", ""),                       # legacy setting; callback source-IP filtering is disabled
-    "TRUST_PROXY": env_bool("MPESA_TRUST_PROXY", False),               # only enable behind the shop's reverse proxy
-    # Relay (reconciliation part 2). On the SHOP PC: where the online server is, and the token to ask it.
-    # On the ONLINE server: only the token (the same value) is needed; it also uses MPESA_CALLBACK_SECRET.
-    "RELAY_URL": env("MPESA_RELAY_URL", ""),
-    "RELAY_TOKEN": env("MPESA_RELAY_TOKEN", ""),
+
+    "INITIATOR_NAME": env(
+        "MPESA_INITIATOR_NAME",
+        "",
+    ),
+
+    "SECURITY_CREDENTIAL": env(
+        "MPESA_SECURITY_CREDENTIAL",
+        "",
+    ),
+
+    "ALLOWED_IPS": env(
+        "MPESA_ALLOWED_IPS",
+        "",
+    ),
+
+    "TRUST_PROXY": env_bool(
+        "MPESA_TRUST_PROXY",
+        False,
+    ),
+
+    "RELAY_URL": env(
+        "MPESA_RELAY_URL",
+        "",
+    ),
+
+    "RELAY_TOKEN": env(
+        "MPESA_RELAY_TOKEN",
+        "",
+    ),
 }

@@ -78,7 +78,8 @@ def import_external_product(raw_code, user, ip=None):
     for candidate in candidates:
         existing = ProductCode.objects.select_related("product").filter(code=candidate).first()
         if existing:
-            return _refresh_external_metadata(existing.product, code, user, ip), False
+            product = _refresh_external_metadata(existing.product, code, user, ip)
+            return product, False
 
     details = external_lookup.lookup_barcode(code)
     if details is None:
@@ -147,6 +148,7 @@ def import_external_product(raw_code, user, ip=None):
         raise
     if warning:
         product._external_metadata_warning = warning
+    product._external_lookup_details = details
     return product, True
 
 
@@ -158,6 +160,37 @@ def _download_external_image(image_urls, code, warning=""):
     except external_lookup.ExternalImageError as exc:
         warning = " ".join(part for part in (warning, f"Product image could not be saved: {exc}") if part)
         return None, warning
+
+
+def enrich_missing_product_image(product, raw_code, user, ip=None):
+    """On stock receiving, fill a missing product image from an exact public GTIN match.
+
+    Existing manager-entered product names and selling prices are never changed. The six-hour
+    provider cache prevents repeated scans of the same barcode from generating repeated lookups.
+    """
+    if product.image_url or not external_lookup.is_supported_gtin(raw_code):
+        return product, None
+    try:
+        details = external_lookup.lookup_barcode(raw_code)
+    except external_lookup.ExternalLookupError:
+        # A local product match remains usable when an online provider is unavailable or rate limited.
+        return product, None
+    if not details:
+        return product, None
+
+    reference_price = None
+    if details.get("reference_price") is not None:
+        reference_price = {
+            "amount": str(details["reference_price"]),
+            "currency": details.get("reference_price_currency") or "unknown",
+            "source": details.get("source") or "public product database",
+        }
+
+    image, _warning = _download_external_image(
+        details.get("image_urls"), codes.from_scanner(raw_code), details.get("metadata_warning", ""))
+    if image is not None:
+        product = save_external_product_image(product, image, user, ip=ip)
+    return product, reference_price
 
 
 def fetch_external_product_image(raw_code):
@@ -202,6 +235,7 @@ def _refresh_external_metadata(product, code, user, ip):
     details = external_lookup.lookup_barcode(code)
     if details is None:
         return product
+    product._external_lookup_details = details
     image_urls = details.get("image_urls")
     warning = details.get("metadata_warning", "")
     image, warning = _download_external_image(image_urls if not product.image else None, code, warning)

@@ -1,45 +1,51 @@
-# Python
-__pycache__/
-*.py[cod]
-*.pyo
-
-# Django
-staticfiles/
+(
+echo.
+echo # Gradle generated files
+echo .gradle/
+echo **/.gradle/
+echo **/build/
+echo local.properties
+echo **/local.properties
+echo *.iml
+echo .idea/
+echo.
+echo # Python generated files
+echo __pycache__/
+echo *.pyc
+echo venv/
+echo .venv/
+echo env/
+echo.
+echo # Secrets and runtime data
+echo .env
+echo .env.*
+echo !.env.example
+echo *.sqlite3
+echo *.db
+echo *.dump
+echo *.log
+echo media/
+echo uploads/
+echo staticfiles/
+echo backups/
+) >> .gitignore.env
+.env.*
+!.env.example
 *.sqlite3
-db.sqlite3
-
-# Virtual environments
+*.db
+*.dump
+*.log
+*.pyc
+*.pyo
+.gradle/
+**/.gradle/
 venv/
 .venv/
-env/
-.build-venv/
-
-# Environment variables
-.env
-
-# Backups
-*.bak
-*.bak_*
-*.backup
-
-# IDE
-.vscode/
-.idea/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Build files
-build/
-dist/
-*.spec.bak
-packaging/prereqs/postgresql-16.16-1-windows-x64.exe
-
-# Logs
-*.log
-
-# Backups hold the whole shop database: never commit them
+node_modules/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+staticfiles/
+media/
+uploads/
 backups/
-*.dump
-winespos-*.zip

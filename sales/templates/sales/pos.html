@@ -2,310 +2,582 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sales | {{ shop_name }}</title>
 <link rel="icon" href="{% static 'core/favicon.ico' %}" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="{% static 'core/icons/icon-32.png' %}">
 <link rel="apple-touch-icon" href="{% static 'core/apple-touch-icon.png' %}">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#321516">
-<link rel="stylesheet" href="{% static 'core/theme.css' %}?v=20261207-3">
-<script src="{% static 'core/theme.js' %}"></script>
+<meta name="theme-color" content="#231f1e">
+<script>
+/* Parchment (light) and charcoal (dark). The theme button or Alt+T switches. */
+(function(){var d=document.documentElement,t="light";try{t=localStorage.getItem("pos-theme")||"light";}catch(e){}d.setAttribute("data-theme",t);
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-theme-toggle]");if(!b)return;
+var n=d.getAttribute("data-theme")==="light"?"dark":"light";d.setAttribute("data-theme",n);try{localStorage.setItem("pos-theme",n);}catch(x){}});})();
+</script>
 <link rel="stylesheet" href="{% static 'core/posloader.css' %}?v=20261202">
 <script src="{% static 'core/posloader.js' %}?v=20261203"></script>
 <script src="{% static 'core/camscan.js' %}?v=20261207-2"></script>
 <script src="{% static 'core/pwa.js' %}" defer></script>
-<script>PosLoader.watch({ overlayDelay: 900 });   /* little cap in clicked buttons; big cap if a keyboard action is slow */</script>
+<script>PosLoader.watch({ overlayDelay: 900 });</script>
 <style>
-  .bar-mark{display:block;height:30px;width:auto;flex:0 0 auto}
-  body.pos{min-height:100vh;display:flex;flex-direction:column;overflow:hidden;height:100vh}
-  .bar{display:flex;gap:18px;align-items:center;padding:8px 18px;background-color:var(--surface-nav);background-image:var(--grad-header);border-bottom:1px solid var(--border);
-    font-size:13px;color:var(--muted)}
-  .bar b{color:var(--text)} .bar .grow{flex:1}
-  .pill{display:inline-block;padding:2px 9px;border:1px solid var(--line-strong);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
-  .pill.owner{border-color:var(--ok);color:var(--ok)} .pill.bad{border-color:var(--bad);color:var(--bad)}
-  .work{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;padding:14px 18px;min-height:0}
-  .left{display:flex;flex-direction:column;min-height:0;gap:10px}
-  .scanrow{display:flex;align-items:stretch;gap:10px;min-width:0}
-  #scan{flex:0 1 36%;min-width:190px;max-width:420px;font-size:24px;padding:14px 16px;letter-spacing:.04em}
-  .cartbox{flex:1;overflow:auto;background:var(--glass);border:1px solid var(--line);min-height:0}
-  .cartbox table{box-shadow:none;border:0;width:100%;border-collapse:collapse;backdrop-filter:none;background:transparent}
-  .cartbox td,.cartbox th{padding:9px 12px;font-size:16px}
-  .num{text-align:right;font-variant-numeric:tabular-nums}
-  tr.sel td{background:var(--nav-on);box-shadow:inset 0 0 0 1px var(--line-strong)}
-  td small{color:var(--muted);display:block;font-size:12px}
-  .empty{padding:48px 20px;text-align:center;color:var(--muted)}
-  .right{display:flex;flex-direction:column;gap:10px;min-height:0}
-  .panel{background:var(--glass);border:1px solid var(--line);padding:14px 16px}
-  .tot{display:flex;justify-content:space-between;font-size:15px;color:var(--muted);padding:2px 0}
-  .grand{font:700 44px/1.1 var(--serif);color:var(--text);text-align:right;margin-top:6px;font-variant-numeric:tabular-nums}
-  .grandlbl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-  .hints{font-size:12px;color:var(--muted);line-height:1.9}
-  kbd{font:600 11px var(--sans);padding:1px 6px;background:var(--kbd);border:1px solid var(--line-strong)}
-  /* product picture row + thumbnails: a product with no picture shows the POS logo */
-  .prodrow{display:flex;flex:1;align-items:center;gap:10px;min-width:0;padding:6px 10px;background:var(--glass);border:1px solid var(--line);min-height:72px}
-  .prodrow img{width:58px;height:58px;object-fit:contain;background:#fff;border:1px solid var(--line);flex:0 0 auto}
-  .prodrow>div{min-width:0}
-  .prodrow .pn{font:600 18px/1.2 var(--serif);color:var(--text);overflow-wrap:anywhere} .prodrow .ps{font-size:12px;color:var(--muted);margin-top:2px}
-  img.thumb{width:38px;height:38px;object-fit:contain;background:#fff;border:1px solid var(--line);vertical-align:middle;margin-right:10px}
-  img.nopic{padding:3px;box-sizing:border-box}
-  #msg{min-height:22px;font-size:14px} #msg.err{color:var(--bad)} #msg.ok{color:var(--ok)}
-  .done{border-color:var(--ok)} .done .grand{color:var(--ok)}
-  /* dialogs */
-  .veil{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:60}
-  .dlg{background:var(--opt-bg);border:1px solid var(--line-strong);box-shadow:var(--shadow);padding:22px 24px;width:min(560px,94vw);max-height:88vh;overflow:auto}
-  .dlg h2{margin:0 0 12px;border:0;padding:0;font:600 20px var(--serif);text-transform:none;letter-spacing:0;color:var(--text)}
-  .dlg-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-  .dlg-head h2{margin:0}
-  .dlg-close{min-height:40px;padding:6px 12px;letter-spacing:0}
-  .dlg .note{color:var(--muted);font-size:13px;margin:0 0 8px}
-  .dlg .err{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}
-  .dlg .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
-  .su-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:10px 0 14px}
-  .su-card{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;padding:8px;text-align:left;text-transform:none;
-    letter-spacing:0;color:var(--text);background:var(--glass);border:1px solid var(--line-strong)}
-  .su-card:hover,.su-card:focus-visible{background:var(--glass-hi);border-color:var(--focus-ring)}
-  .su-card[aria-pressed="true"]{background:var(--nav-on);border-color:var(--focus-ring);box-shadow:inset 0 0 0 1px var(--focus-ring)}
-  .su-card img{width:100%;height:76px;object-fit:contain;background:#fff;border:1px solid var(--line)}
-  .su-card .su-name{font-weight:600;line-height:1.2}
-  .su-card .su-detail{font-size:12px;color:var(--muted)}
-  .su-card .su-price{font-weight:700;color:var(--accent)}
-  table.rl{width:100%;border-collapse:collapse;margin:8px 0} table.rl th,table.rl td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
-  .opts{list-style:none;margin:0;padding:0;border:1px solid var(--line)}
-  .opts li{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}
-  .opts li:last-child{border-bottom:0} .opts li.on{background:var(--nav-on);box-shadow:inset 0 0 0 1px var(--line-strong)}
-  .opts li.off{opacity:.45}
-  .opts li.pay-option{display:block;padding:0}
-  .pay-method{display:flex;width:100%;min-height:48px;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:10px 12px;
-    color:var(--text);background:transparent;border:0;text-align:left;text-transform:none;letter-spacing:0}
-  .pay-method::after{display:none}
-  .pay-method:disabled{color:var(--muted);cursor:not-allowed}
-  .method-touch{display:none}
-  @media (max-width:900px){.pay-method{min-height:56px}.method-desktop{display:none}.method-touch{display:inline}}
-  .search-result{display:flex;width:100%;min-height:52px;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:10px 12px;
-    color:var(--text);background:transparent;border:0;text-align:left;text-transform:none;letter-spacing:0}
-  .search-result::after{display:none}
-  .search-result small{color:var(--muted)}
-  .pick-result{display:flex;width:100%;min-height:52px;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:10px 12px;
-    color:var(--text);background:transparent;border:0;text-align:left;text-transform:none;letter-spacing:0}
-  .pick-result::after{display:none}
-  .opts li.on .pick-result{background:var(--nav-on)}
-  .cartbox tbody tr{cursor:pointer}
-  .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
-  /* Touch action bar: the same actions as the keyboard shortcuts, on screen. */
-  .actionbar{display:none}
-  @media (max-width:1200px), (hover:none) and (pointer:coarse){
-    body.pos{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-    .actionbar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) minmax(0,1.7fr);gap:8px;position:fixed;z-index:30;left:0;right:0;bottom:0;
-      padding:8px 10px calc(8px + env(safe-area-inset-bottom));background-color:var(--surface-nav);border-top:1px solid var(--border)}
-    .actionbar button{min-height:52px;padding:6px 4px;font-size:11px;letter-spacing:.04em;margin:0}
-    .actionbar button svg{display:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-    .actionbar button.pay{font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;letter-spacing:.06em}
-    .actionbar button.pay small{font:600 12px var(--sans);letter-spacing:0;opacity:.9;text-transform:none}
-    .scanrow button,.dlg .btns>*,button{min-height:48px}
-    .cartbox td{padding:10px 8px}
-  }
-  /* Phones and small tablets: one column, page scrolls, bigger touch targets */
-  @media (max-width:900px){
-    body.pos{height:auto;min-height:100vh;overflow:auto}
-    .bar{position:sticky;top:0;z-index:20;flex-wrap:wrap;gap:6px 14px;padding:8px 12px}.bar .grow{display:none}
-    .bar span:last-child{display:none}
-    .bar .theme-toggle{width:34px;height:34px;min-height:34px;flex-basis:34px;margin:0;padding:0}
-    .bar .theme-toggle svg{width:18px;height:18px}
-    .work{display:flex;flex-direction:column;padding:10px 12px;gap:10px}
-    .left{min-height:0}.cartbox{flex:none;max-height:46vh;min-height:140px}
-    .prodrow{min-height:0;padding:6px 10px}.prodrow img{width:52px;height:52px}.prodrow .pn{font-size:16px}
-    .right{order:0}.hints{display:none}
-    #scan{flex:0 1 36%;min-width:180px;max-width:420px;min-height:46px;font-size:18px;padding:12px}
-    .scanrow button{min-height:44px}
-    .grand{font-size:34px}
-    .cartbox td,.cartbox th{padding:8px 8px;font-size:14px}
-    .dlg{padding:16px 14px;max-height:92vh}
-    .dlg .btns{flex-wrap:wrap}.dlg .btns>*{flex:1 1 auto}
-  }
-  @media (max-width:600px){
-    .right{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-    .right>.panel:first-child,.right>.hints{grid-column:1/-1}
-    .panel{min-width:0;padding:12px}
-    .tot{font-size:14px}
-    .grand{font-size:32px}
-    .scanrow{display:grid;grid-template-columns:minmax(0,1fr) 48px}
-    #scan{grid-column:1;grid-row:1;flex:none;width:100%;min-width:0;max-width:none}
-    #cam-btn{grid-column:2;grid-row:1}
-    .prodrow{grid-column:1/-1;min-height:64px}
-    .dlg .btns>*{min-height:44px}
-  }
-  @media (max-width:380px){
-    .bar{gap:6px 10px}
-    .bar-mark{height:26px}
-    .work{padding:8px}
-    .scanrow{gap:6px}
-    #scan{font-size:16px}
-    .cartbox td,.cartbox th{font-size:13px;padding:7px 6px}
-    .right{grid-template-columns:1fr}
-    .right>.panel:first-child,.right>.hints{grid-column:auto}
-  }
-  @media (max-width:420px){
-    .actionbar{gap:6px;padding-right:8px;padding-left:8px}
-    .actionbar button{gap:3px}
-    .actionbar button svg{display:block}
-    .actionbar .action-label{display:none}
-    .actionbar button.pay svg{width:18px;height:18px}
-  }
-  #printframe{position:fixed;width:0;height:0;border:0;left:-99px}
-  .browse-mode #sr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;max-height:58vh;overflow:auto}
-  .browse-mode #sr-list li{border:1px solid var(--line);border-radius:4px}
-  .pos-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .pos-more-grid button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:52px;text-align:left;text-transform:none;letter-spacing:0}
-  .pos-tabs{display:flex;gap:8px;padding:8px 18px 0;background:var(--bg);border-bottom:1px solid var(--line)}
-  .pos-tabs button{min-height:40px;padding:8px 16px;margin:0;background:transparent;color:var(--muted);border:0;border-bottom:2px solid transparent;letter-spacing:.04em}
-  .pos-tabs button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--focus-ring)}
-  .pos-tabs button:hover{color:var(--text);background:var(--ghost-hi)}
-  #standard-view{display:flex;flex:1;min-height:0;flex-direction:column;gap:10px}
-  #standard-view #cartpanel{display:flex;flex:1;min-height:0;flex-direction:column}
-  #standard-view #cartbox{flex:1}
-  #quick-view{display:none;flex:1;min-height:0;flex-direction:column;gap:10px}
-  #quick-search{flex:0 0 auto;min-height:48px;font-size:19px;padding:12px 14px}
-  #quick-view .scanrow #quick-search{flex:1;min-width:0}
-  #quick-products{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;overflow:auto;align-content:start;min-height:0;padding:2px}
-  .quick-product{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;min-height:190px;padding:8px;text-align:left;text-transform:none;letter-spacing:0;color:var(--text);background:var(--glass);border:1px solid var(--line)}
-  .quick-product:hover,.quick-product:focus-visible{background:var(--glass-hi);border-color:var(--focus-ring)}
-  .quick-product img{width:100%;height:100px;object-fit:contain;background:#fff;border:1px solid var(--line)}
-  .quick-product .qp-name{font-weight:600;line-height:1.25}
-  .quick-product .qp-meta{display:flex;justify-content:space-between;gap:6px;color:var(--muted);font-size:12px}
-  .quick-product .qp-price{color:var(--accent);font-weight:700}
-  img.search-thumb{width:44px;height:44px;object-fit:contain;flex:0 0 auto;background:#fff;border:1px solid var(--line)}
-  .search-product{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
-  .search-product>span{min-width:0}
-  #quick-more{align-self:center}
-  #quick-cart-host{display:none}
-  .quick-mode .left>#standard-view{display:none}
-  .quick-mode .left>#quick-view{display:flex}
-  .quick-mode #quick-cart-host{display:flex;flex-direction:column;flex:1;min-height:140px}
-  .quick-cart-label{margin-bottom:6px;color:var(--muted);font-size:12px;letter-spacing:.1em;text-transform:uppercase}
-  .quick-mode #quick-cart-host #cartpanel{display:flex;flex:1;min-height:0;flex-direction:column}
-  .quick-mode #quick-cart-host #cartbox{flex:1;min-height:0;min-width:0}
-  .quick-mode #quick-cart-host #cartbox table{table-layout:fixed}
-  @media (min-width:901px){
-    .quick-mode .work{grid-template-columns:minmax(0,1fr) 380px}
-    .quick-mode .right{overflow:auto}
-    .quick-mode .right>.hints{display:none}
-    .quick-mode #cartbox th,.quick-mode #cartbox td{padding:7px 5px;font-size:13px}
-    .quick-mode #cartbox th:nth-child(1){width:42%}
-    .quick-mode #cartbox th:nth-child(2){width:12%}
-    .quick-mode #cartbox th:nth-child(3){width:23%}
-    .quick-mode #cartbox th:nth-child(4),.quick-mode #cartbox td:nth-child(4){display:none}
-    .quick-mode #cartbox th:nth-child(5){width:23%}
-    .quick-mode #cartbox img.thumb{width:32px;height:32px;margin-right:6px}
-  }
-  @media (max-width:900px){
-    .pos-tabs{padding:6px 12px 0}
-    .work{flex:1}
-    .quick-mode .left{min-height:48vh}
-    .quick-mode #quick-products{max-height:58vh}
-    .quick-mode .right{order:0}
-    .quick-mode #quick-cart-host{min-height:220px}
-  }
-  @media (max-width:760px){
-    .quick-mode #cartbox table{display:table;overflow:visible;white-space:normal}
-  }
-  @media (max-width:600px){
-    #quick-products{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-    .quick-product{min-height:170px;padding:7px}
-    .quick-product img{height:88px}
-    .quick-mode .right>#quick-cart-host,.quick-mode .right>#totals,.quick-mode .right>.panel,.quick-mode .right>.hints{grid-column:1/-1}
-    .quick-mode #cartbox th,.quick-mode #cartbox td{padding:7px 5px;font-size:13px;overflow-wrap:anywhere}
-    .quick-mode #cartbox th:nth-child(1){width:48%}
-    .quick-mode #cartbox th:nth-child(2){width:12%}
-    .quick-mode #cartbox th:nth-child(3){width:20%}
-    .quick-mode #cartbox th:nth-child(4),.quick-mode #cartbox td:nth-child(4){display:none}
-    .quick-mode #cartbox th:nth-child(5){width:20%}
-    .quick-mode #cartbox img.thumb{width:32px;height:32px;margin-right:6px}
-  }
-  @media (max-width:600px){.pos-more-grid{grid-template-columns:1fr}}
+/* ===== POS terminal: Aronium-style. Dark by default; light via [data-theme="light"].
+   Self-contained: this file needs no other stylesheet. ===== */
+:root{--bg:#2b2b2b;--cart:#2f2f2f;--panel:#262626;--btn:#3c3c3c;--btn-hi:#4a4a4a;--text:#f0f0f0;--muted:#a3a3a3;--line:#454545;--line-strong:#606060;
+  --blue:#1fa0e8;--brand:#1fa0e8;--red:#d9242b;--green:#4caf50;--accent:#1fa0e8;--ok:#66c46f;--bad:#ff6b66;
+  --glass:var(--btn);--glass-hi:var(--btn-hi);--panel2:var(--btn);--nav-on:#1b6fa0;--opt-bg:#303030;--focus-ring:var(--blue);--kbd:#4a4a4a;
+  --surface-nav:#222;--border:#454545;--shadow:0 24px 60px rgba(0,0,0,.6);
+  --sans:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--serif:var(--sans);color-scheme:dark}
+[data-theme="light"]{--bg:#e4e7ec;--cart:#fff;--panel:#f3f5f8;--btn:#fff;--btn-hi:#eef1f5;--text:#1c2430;--muted:#667284;--line:#d3d9e1;--line-strong:#aab3c0;
+  --nav-on:#cfe9f8;--opt-bg:#fff;--kbd:#e6e9ee;--surface-nav:#f7f8fa;--border:#d3d9e1;--shadow:0 24px 60px rgba(20,35,55,.28);--ok:#2e7d32;--bad:#c62828;color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body.pos{height:100vh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--text);font:14px/1.3 var(--sans)}
+svg.ic{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+svg.ic.logo{stroke:none}
+kbd{font:600 11px var(--sans);padding:1px 6px;border-radius:3px;background:var(--kbd);border:1px solid var(--line-strong);color:var(--text)}
+
+/* status chips */
+.bar{display:flex;align-items:center;gap:14px;min-height:32px;padding:2px 12px;font-size:12px;color:var(--muted);background:var(--surface-nav);border-bottom:1px solid var(--line)}
+.bar b{color:var(--text);font-weight:600}.bar .grow{flex:1}
+.bar-mark{height:20px;width:auto}
+.pill{padding:1px 9px;border:1px solid var(--line-strong);border-radius:99px;font-size:11px}
+.pill.owner{border-color:var(--ok);color:var(--ok)}.pill.bad{border-color:var(--bad);color:var(--bad);text-decoration:none}
+#conn:not(.bad)::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--ok)}
+.theme-toggle,#pwa-install{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:26px;min-width:30px;padding:0 8px;border:1px solid var(--line-strong);border-radius:4px;color:var(--text);cursor:pointer;font-size:12px}
+.theme-toggle svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+.theme-toggle .i-sun{display:none}[data-theme="dark"] .theme-toggle .i-moon{display:none}[data-theme="dark"] .theme-toggle .i-sun{display:block}
+
+/* main split: cart (left) | buttons (right) */
+.work{flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(400px,39vw,560px);grid-template-rows:auto minmax(0,1fr);min-height:0}
+.toolbar{grid-column:1;grid-row:1}
+.left{grid-column:1;grid-row:2;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--cart)}
+.right{grid-column:2;grid-row:2}
+.bar{grid-column:2;grid-row:1;position:static;flex-wrap:wrap;justify-content:flex-end;align-content:center;gap:3px 10px;padding:4px 10px;min-height:0;background:var(--panel);font-size:11px}
+.bar .grow,.bar-mark,.bar>span:first-of-type{display:none}
+
+/* toolbar */
+.toolbar{display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line)}
+.pos-tabs{display:flex;gap:4px;flex:0 0 auto}
+.pos-tabs button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;height:42px;padding:0 12px;border-radius:3px;color:var(--muted);background:var(--btn);cursor:pointer;font-weight:600;font-size:13px}
+.pos-tabs button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pos-tabs button[aria-selected="true"]{background:var(--blue);color:#fff}
+.sbox{position:relative;flex:1;display:flex;gap:6px;min-width:0}
+.sbox>svg{position:absolute;left:11px;top:11px;width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linecap:round;pointer-events:none}
+#scan,#quick-search{all:unset;box-sizing:border-box;flex:1;min-width:0;height:42px;padding:0 12px 0 40px;font:16px var(--sans);color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:3px;cursor:text}
+#scan:focus,#quick-search:focus{border-color:var(--blue)}
+#scan::placeholder,#quick-search::placeholder{color:var(--muted)}
+.quick-mode #scan,.quick-mode #cam-btn,body:not(.quick-mode) #quick-search,body:not(.quick-mode) #quick-cam-btn{display:none!important}
+.camera-icon-btn{all:unset;box-sizing:border-box;width:42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:3px;background:var(--btn);color:var(--text);cursor:pointer}
+.camera-icon-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7}
+
+/* message line */
+#msg{padding:5px 12px;font-size:13px;background:var(--panel);border-bottom:1px solid var(--line)}
+#msg:empty{display:none}
+#msg.err,#quick-msg.err{color:var(--bad)}#msg.ok{color:var(--ok)}#msg a{color:var(--blue)}
+
+/* cart */
+#standard-view{display:flex;flex:1;flex-direction:column;min-height:0}
+#cartpanel{display:flex;flex:1;flex-direction:column;min-height:0}
+.cartbox{flex:1;overflow:auto;min-height:0;background:var(--cart)}
+.cartbox table{width:100%;border-collapse:collapse;background:transparent;border:0;box-shadow:none}
+.cartbox th{position:sticky;top:0;z-index:1;padding:9px 12px;font-size:13px;font-weight:600;text-align:left;color:var(--text);background:var(--cart);border-bottom:2px solid var(--blue)}
+.cartbox td{padding:9px 12px;font-size:15px;font-weight:700;border-bottom:1px solid var(--line)}
+.cartbox th.num:nth-child(2),.cartbox td.num:nth-child(2){width:15%}.cartbox th.num:nth-child(3),.cartbox td.num:nth-child(3){width:17%}.cartbox th.num:nth-child(4),.cartbox td.num:nth-child(4){width:19%}
+.cartbox tbody tr{cursor:pointer}.cartbox tbody tr:hover td{background:var(--btn)}
+.cartbox img.thumb{display:none}
+.num{text-align:right!important;font-variant-numeric:tabular-nums}
+.cartbox tr.sel td{background:var(--blue);color:#fff;border-color:var(--blue)}
+.cartbox tr.sel td small{color:rgba(255,255,255,.85)}
+td small{display:block;margin-top:1px;font-size:11px;font-weight:400;color:var(--muted)}
+.empty{padding:80px 20px;text-align:center;color:var(--muted);font-size:15px}
+.prodrow{display:none}
+
+/* quick sell */
+#quick-view{display:none;flex:1;flex-direction:column;gap:8px;min-height:0;padding:8px}
+.quick-mode #standard-view{display:none}.quick-mode #quick-view{display:flex}
+#quick-products{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;overflow:auto;align-content:start;min-height:0}
+.quick-product{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:8px;color:var(--text);background:var(--btn);border:1px solid var(--line);border-radius:3px;cursor:pointer}
+.quick-product:hover,.quick-product:focus-visible{border-color:var(--blue);background:var(--btn-hi)}
+.quick-product img{width:100%;height:80px;object-fit:contain;background:#fff;border-radius:3px}
+.qp-name{font-weight:700;line-height:1.25;font-size:13px}.qp-meta{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--muted)}.qp-price{color:var(--blue);font-weight:800}
+#quick-more{all:unset;box-sizing:border-box;align-self:center;height:40px;padding:0 22px;border-radius:3px;background:var(--btn);color:var(--text);cursor:pointer}
+#quick-cart-host{display:none}
+.quick-mode #quick-cart-host{display:flex;flex-direction:column;flex:0 0 40%;min-height:150px;border-top:2px solid var(--blue)}
+.quick-cart-label{padding:3px 12px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:var(--panel)}
+
+/* totals */
+#totals{display:grid;grid-template-columns:1fr auto;gap:2px 24px;align-items:end;padding:8px 16px 10px;background:var(--panel);border-top:1px solid var(--line)}
+#totals .tl{font-size:12px}#totals .tl .tot{grid-template-columns:76px auto;justify-content:start}#totals .tl .tot span:last-child,#totals .tl .tot b{text-align:left}
+.tot{display:grid;grid-template-columns:150px 1fr;gap:14px;padding:1px 0;font-size:14px;color:var(--muted)}
+.tot span:last-child,.tot b{text-align:right;color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+#totals .tr{min-width:340px}
+.gt{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:baseline;margin-top:4px;padding-top:5px;border-top:1px solid var(--line)}
+.grandlbl{font-size:16px;font-weight:700;color:var(--text)}
+.grand{font:700 34px/1.1 var(--sans);font-variant-numeric:tabular-nums;color:var(--text);text-align:right}
+#totals.done{box-shadow:inset 0 0 0 2px var(--ok)}#totals.done .grand{color:var(--ok)}
+.hints{display:none!important}
+
+/* right: button grid */
+.right{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:3px;padding:3px;min-width:0;min-height:0;background:var(--bg)}
+.kgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+.k{all:unset;box-sizing:border-box;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;padding:6px 3px;
+  background:var(--btn);color:var(--text);font:600 13px/1.15 var(--sans);text-align:center;cursor:pointer;transition:background .12s,filter .12s,transform .08s;border-radius:2px;user-select:none}
+.k::before,.k::after{content:none!important}
+.k:hover{background:var(--btn-hi)}.k:active{filter:brightness(.85);transform:scale(.97)}
+.k:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+[data-theme="light"] .k{border:1px solid var(--line)}
+.k .hk{all:unset;position:absolute;top:4px;left:6px;font:700 10px var(--sans);color:var(--muted);pointer-events:none}
+.k.red{background:var(--red);color:#fff}.k.red:hover{background:#ea3a41}.k.red .hk,.k.green .hk{color:rgba(255,255,255,.85)}
+.k.green{background:var(--green);color:#fff;font-size:19px;gap:2px}.k.green:hover{background:#5cbd61}
+.k.green svg.ic{width:34px;height:34px}.k.green small{font:700 15px var(--sans);opacity:.95}
+.k .badge{position:absolute;top:5px;right:7px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--red);color:#fff;font:700 11px/20px var(--sans);text-align:center}
+.top .k{height:clamp(82px,13vh,118px)}.top .k.red svg.ic{width:46px;height:46px}
+
+/* payment method row: Cash, M-PESA and Mastercard use their own icons */
+.methods .k{height:clamp(58px,8.5vh,76px);flex-direction:row;gap:10px;font-size:15px}
+.methods .k svg.ic{width:32px;height:32px}
+.methods .k svg.ic.wide{width:46px;height:30px}
+.methods .k.cash{box-shadow:inset 0 -3px 0 var(--green)}
+.methods .k.mpesa{box-shadow:inset 0 -3px 0 #43b02a}
+.methods .k.card{box-shadow:inset 0 -3px 0 #f79e1b}
+
+.bottom .k{height:clamp(70px,11vh,96px)}
+.span2{grid-column:span 2}
+.mark{min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;opacity:.14;pointer-events:none;overflow:hidden}
+.mark img{height:clamp(46px,16vh,120px);width:auto;max-width:60%;object-fit:contain;filter:grayscale(1)}
+.mark b{font-size:22px;font-weight:300;letter-spacing:.18em;text-transform:lowercase}
+
+/* ---------- dialogs (generated by the script) ---------- */
+.veil{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
+.dlg{width:min(580px,94vw);max-height:90vh;overflow:auto;padding:24px;background:var(--opt-bg);border:1px solid var(--line-strong);border-radius:16px;box-shadow:var(--shadow);animation:pop .15s ease}
+@keyframes pop{from{opacity:0;transform:scale(.96)}}
+.dlg h2{margin:0 0 12px;padding:0;border:0;font:700 21px var(--serif,inherit);letter-spacing:0;text-transform:none;color:var(--text)}
+.dlg-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.dlg-head h2{margin:0}
+.dlg .note{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.dlg label{display:block;margin:12px 0 4px;font-size:12px;color:var(--muted)}
+.dlg input,.dlg select{width:100%;min-height:48px;padding:0 14px;font-size:16px;border-radius:10px}
+.dlg .err{min-height:20px;margin-top:8px;font-size:14px;color:var(--bad)}
+.dlg .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.dlg button,.dlg .btns>*{min-height:48px;padding:0 18px;border-radius:10px}
+.dlg-close{min-height:42px}
+.grand[style*="left"]{font-size:44px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
+table.rl{width:100%;border-collapse:collapse;margin:8px 0}table.rl th,table.rl td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line)}
+.opts{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.opts li{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.opts li:last-child{border-bottom:0}.opts li.on{background:var(--nav-on)}.opts li.off{opacity:.45}
+.opts li.pay-option{display:block;padding:0}
+.pay-method,.search-result,.pick-result{display:flex;width:100%;min-height:60px;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:10px 14px;
+  color:var(--text);background:transparent;border:0;border-radius:0;text-align:left;text-transform:none;letter-spacing:0;font-size:16px}
+.pay-method:hover:not(:disabled),.search-result:hover,.pick-result:hover{background:var(--glass-hi)}
+.pay-method:disabled{color:var(--muted);cursor:not-allowed}
+.pm-label{display:flex;align-items:center;gap:12px}
+.pm-ic{width:30px;height:26px;flex:0 0 auto}
+.pm-ic.wide{width:42px}
+.pm-ic.line{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.search-result small{color:var(--muted)}
+.method-touch{display:none}
+img.search-thumb{width:46px;height:46px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;flex:0 0 auto}
+.search-product{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.browse-mode #sr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;max-height:58vh;overflow:auto;border:0}
+.browse-mode #sr-list li{border:1px solid var(--line);border-radius:10px}
+.su-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:10px 0 14px}
+.su-card{display:flex;flex-direction:column;gap:5px;padding:8px;text-align:left;text-transform:none;letter-spacing:0;color:var(--text);background:var(--glass);border:2px solid var(--line);border-radius:12px}
+.su-card:hover{border-color:var(--focus-ring)}
+.su-card[aria-pressed="true"]{background:var(--nav-on);border-color:var(--brand)}
+.su-card img{width:100%;height:76px;object-fit:contain;background:#fff;border-radius:8px}
+.su-name{font-weight:700}.su-detail{font-size:12px;color:var(--muted)}.su-price{font-weight:800;color:var(--brand)}
+.pos-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pos-more-grid button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:58px;padding:0 14px;text-align:left;text-transform:none;letter-spacing:0;border-radius:12px}
+#printframe{position:fixed;width:0;height:0;border:0;left:-99px}
+
+/* dialog form + button looks */
+.dlg button{background:var(--blue);color:#fff;border:0;font-weight:600;font-family:inherit;cursor:pointer}
+.dlg button.ghost,.dlg .pos-more-grid button,.dlg .su-card,.dlg .pay-method,.dlg .search-result,.dlg .pick-result{background:var(--panel2);color:var(--text)}
+.dlg button.ghost{border:1px solid var(--line-strong)}
+.dlg .pay-method,.dlg .search-result,.dlg .pick-result{background:transparent;border:0}
+.dlg input,.dlg select{color:var(--text);background:var(--bg);border:1px solid var(--line-strong)}
+.dlg input:focus,.dlg select:focus{outline:0;border-color:var(--blue)}
+
+/* tablets */
+@media (max-width:1150px){.k{font-size:12px}.methods .k{font-size:13px}.grand{font-size:28px}#totals .tr{min-width:250px}}
+/* phones / small tablets: one column, page scrolls */
+@media (max-width:900px){
+  body.pos{height:auto;min-height:100vh;overflow:auto}
+  .work{display:flex;flex-direction:column}
+  .bar{order:-2;justify-content:flex-start;position:sticky;top:0;z-index:20}.toolbar{order:-1;flex-wrap:wrap}
+  .bar .grow,#clock{display:none}
+  .pos-tabs{width:100%}.pos-tabs button{flex:1;justify-content:center}
+  .left{border-right:0}
+  .cartbox{flex:none;max-height:42vh;min-height:150px}
+  #totals{grid-template-columns:1fr}#totals .tr{min-width:0}
+  .right{display:flex;flex-direction:column;padding:3px 3px 16px}.mark{display:none}.top .k,.bottom .k{height:84px}.methods .k{height:58px}
+  .method-desktop{display:none}.method-touch{display:inline}
+  .quick-mode #quick-products{max-height:46vh;flex:none}
+  .quick-mode #quick-cart-host{flex:none}
+}
+@media (max-width:600px){
+  .k{min-height:76px;font-size:11px}.k svg.ic{width:28px;height:28px}.top .k{min-height:84px}
+  .methods .k{font-size:12px;gap:6px}.methods .k svg.ic.wide{width:38px;height:24px}
+  .k .hk{display:none}
+  #quick-products{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grand{font-size:30px}.cartbox td,.cartbox th{padding:8px;font-size:14px}
+  .pos-more-grid{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.work{gap:0 6px}.right{gap:8px;padding:8px}.kgrid{gap:8px}
+.k{border-radius:12px;border:1px solid var(--line)}
+.k.red{background:transparent;color:var(--bad);border:2px solid var(--red)}.k.red:hover{background:var(--red);color:#fff}.k.red .hk{color:inherit}.k.green{background:var(--green);border-color:transparent}.k.green:hover{background:var(--green);filter:brightness(1.1)}
+.pos-tabs button,#scan,#quick-search,.camera-icon-btn{border-radius:12px}
+.grand,.grandlbl{color:var(--gold)}
+#totals.flash{animation:flash .6s}@keyframes flash{35%{background:var(--nav-on)}}
+#quick-products{grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:12px;padding:2px}
+.quick-product{border-radius:80px 80px 14px 14px;padding:12px 12px 10px;border-bottom:4px solid var(--gold);transition:transform .15s}
+.quick-product:hover{transform:translateY(-3px)}.quick-product:active{transform:scale(.96)}
+.quick-product img{height:104px;border-radius:64px 64px 8px 8px;padding:8px}
+.qp-price{color:var(--gold);font-size:14px}.qp-stock.low{color:var(--bad);font-weight:700}
+#trolley{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:14px;flex:0 0 auto;padding:8px 18px;border-radius:16px;background:var(--blue);color:#fff;cursor:pointer}
+#trolley:focus-visible,#power:focus-visible{outline:3px solid var(--gold)}
+#trolley .cart-ic{position:relative}#trolley svg{display:block;width:40px;height:40px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#tr-count{position:absolute;top:-6px;right:-10px;min-width:22px;padding:0 5px;border-radius:11px;background:#fff;color:#6d1638;font:800 12px/22px var(--sans);text-align:center}
+#tr-total{margin-left:auto;font:800 24px var(--sans);font-variant-numeric:tabular-nums}
+#trolley.bump{animation:bump .45s}@keyframes bump{40%{transform:scale(1.035)}70%{transform:scale(.99)}}
+.flyer{position:fixed;z-index:90;object-fit:contain;background:#fff;border:3px solid var(--gold);border-radius:50%;padding:6px;pointer-events:none;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+#power{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 12px;border-radius:99px;background:var(--red);color:#fff;font-weight:700;cursor:pointer}
+#power svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.off-screen{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#161313;color:#f1ead6;text-align:center;padding:20px}
+.off-screen button{min-height:48px;padding:0 26px;border-radius:12px;border:1px solid #e6dbbb;background:#a51e1f;color:#fff;font:600 15px var(--sans);cursor:pointer}
+/* ===== Wine Cannon: parchment, cannon red, charcoal ===== */
+:root{--bg:#161313;--cart:#1d1919;--panel:#231f1e;--btn:#2e2927;--btn-hi:#3b3432;--text:#f1ead6;--muted:#c4baa0;--line:#403836;--line-strong:#6f6461;
+ --blue:#a51e1f;--brand:#a51e1f;--accent:#a51e1f;--red:#e0675d;--green:#2f7a57;--nav-on:#5a1a1a;--opt-bg:#231f1e;--surface-nav:#231f1e;--kbd:#3b3432;
+ --gold:#e6dbbb;--focus-ring:#e6dbbb;--zebra:#252020;--key:#2e2927;--key2:#393230;--key-text:#f1ead6;--sans:"Inter","Segoe UI",system-ui,sans-serif}
+[data-theme="light"]{--bg:#e9e1c9;--cart:#fbf8ee;--panel:#f3ecd9;--btn:#fbf8ee;--btn-hi:#efe6cd;--text:#231f1e;--muted:#6b6154;--line:#ddd2b4;--line-strong:#b3a583;
+ --blue:#a51e1f;--brand:#a51e1f;--accent:#a51e1f;--red:#b3372f;--nav-on:#f2d9d0;--opt-bg:#fbf8ee;--kbd:#ebe2c8;--gold:#a51e1f;--focus-ring:#a51e1f;
+ --zebra:#f1ead4;--key:#e9e0c4;--key2:#d9cfb0;--key-text:#231f1e}
+.toolbar,.work .bar,.right,#totals{--text:#f1ead6;--muted:#cfc6ae;--line:#4a4340;--line-strong:#746a65;--btn:#3a3432;--btn-hi:#48413e;
+ --gold:#e6dbbb;--ok:#a5e6bf;--bad:#ffc1b9;--nav-on:#5a1a1a;color:#f1ead6}
+.toolbar,.work .bar,.right,#totals{background:#231f1e}
+.pos-tabs button[aria-selected="true"]{background:#e6dbbb;color:#231f1e}
+#scan,#quick-search{background:#fbf8ee;color:#231f1e}#scan::placeholder,#quick-search::placeholder{color:#75575f}.sbox>svg{stroke:#75575f}
+.right .k:not(.red):not(.green){background:var(--key);color:var(--key-text)}
+.right .kgrid .k:nth-child(even):not(.red):not(.green){background:var(--key2)}
+.right .k:not(.red):not(.green):hover{filter:brightness(1.08)}.right .k:not(.red):not(.green) .hk{color:inherit;opacity:.65}
+.cartbox th{background:#231f1e;color:#f1ead6;border-bottom-color:#e6dbbb}
+.cartbox tbody tr:nth-child(even):not(.sel) td{background:var(--zebra)}
+.quick-product:nth-child(even){--text:#f1ead6;--muted:#f6d9cf;--gold:#fff1c9;--bad:#ffe08a;background:#a51e1f;border-color:#a51e1f;border-bottom-color:#e6dbbb}
+#trolley{background:#a51e1f;border:2px solid #e6dbbb}
+.dlg .su-price,.qp-price{color:var(--gold)}#msg a{color:var(--gold)}#tr-count{color:#a51e1f!important}
+.k.red:hover{background:#b3372f;border-color:#b3372f;color:#fff}
+.grand,.qp-name,.dlg h2{font-family:'Minion Pro','Palatino Linotype',Georgia,serif}
+
+/* ===== Sliding sidebar ===== */
+.toolbar .menu-trigger{all:unset;box-sizing:border-box;flex:0 0 auto;width:42px;height:42px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  border-radius:12px;background:#3a3432;border:1px solid #4a4340;color:#f1ead6;cursor:pointer;transition:background .15s}
+.toolbar .menu-trigger:hover{background:#48413e}
+.toolbar .menu-trigger:focus-visible{outline:2px solid #e6dbbb;outline-offset:2px}
+.menu-trigger span{display:block;width:18px;height:2px;border-radius:2px;background:currentColor;transition:transform .25s,opacity .2s}
+body.sidebar-open .menu-trigger span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+body.sidebar-open .menu-trigger span:nth-child(2){opacity:0}
+body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+
+.sidebar-backdrop{position:fixed;inset:0;z-index:40;background:rgba(10,8,8,.6);backdrop-filter:blur(2px);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+.sidebar-backdrop.open{opacity:1;visibility:visible}
+
+.pos-sidebar{position:fixed;top:0;bottom:0;left:0;z-index:50;width:min(300px,86vw);display:flex;flex-direction:column;
+  background:#231f1e;color:#f1ead6;border-right:1px solid #4a4340;box-shadow:12px 0 40px rgba(0,0,0,.55);
+  padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);
+  transform:translateX(-102%);visibility:hidden;transition:transform .28s cubic-bezier(.22,.8,.3,1),visibility .28s}
+.pos-sidebar.open{transform:none;visibility:visible}
+
+.sidebar-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 16px 14px;border-bottom:1px solid #403836}
+.sidebar-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.sidebar-logo{width:42px;height:42px;flex:0 0 auto;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#c02a2b,#7c1516);
+  border:1px solid #e6dbbb;color:#f1ead6;font:800 18px/1 "Inter","Segoe UI",system-ui,sans-serif;letter-spacing:.02em}
+.sidebar-brand-text{display:flex;flex-direction:column;min-width:0}
+.sidebar-brand-text strong{font:700 16px/1.2 'Minion Pro','Palatino Linotype',Georgia,serif;color:#f1ead6}
+.sidebar-brand-text small{margin-top:2px;font:600 10px/1 "Inter","Segoe UI",sans-serif;letter-spacing:.18em;color:#e6dbbb;opacity:.75}
+.sidebar-close{all:unset;box-sizing:border-box;width:38px;height:38px;display:grid;place-items:center;border-radius:10px;font-size:26px;line-height:1;color:#cfc6ae;cursor:pointer}
+.sidebar-close:hover{background:#3a3432;color:#fff}
+.sidebar-close:focus-visible,.sidebar-item:focus-visible{outline:2px solid #e6dbbb;outline-offset:-2px}
+
+.sidebar-user{display:flex;align-items:center;gap:12px;margin:14px 14px 6px;padding:12px;border-radius:14px;background:#2e2927;border:1px solid #403836}
+.sidebar-avatar{width:42px;height:42px;flex:0 0 auto;display:grid;place-items:center;border-radius:50%;background:#a51e1f;border:2px solid #e6dbbb;font:800 17px/1 "Inter","Segoe UI",sans-serif;color:#fff}
+.sidebar-user-info{display:flex;flex-direction:column;min-width:0}
+.sidebar-user-info strong{font-size:14px;color:#f1ead6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sidebar-user-info small{margin-top:2px;font-size:12px;color:#cfc6ae}
+
+.sidebar-navigation{flex:1;min-height:0;overflow-y:auto;padding:6px 0 18px}
+.sidebar-label{padding:16px 24px 6px;font:700 10px/1 "Inter","Segoe UI",sans-serif;letter-spacing:.2em;color:#e6dbbb;opacity:.6}
+.sidebar-item{all:unset;box-sizing:border-box;position:relative;display:flex;align-items:center;gap:14px;width:calc(100% - 20px);min-height:46px;margin:2px 10px;padding:0 14px;
+  border-radius:12px;color:#f1ead6;font:600 14px "Inter","Segoe UI",system-ui,sans-serif;cursor:pointer;transition:background .15s,transform .08s}
+.sidebar-item:hover{background:#3a3432}
+.sidebar-item:active{transform:scale(.98)}
+.sidebar-item.active{background:#5a1a1a}
+.sidebar-item.active::before{content:"";position:absolute;left:-10px;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:#e6dbbb}
+.sidebar-icon{width:24px;flex:0 0 auto;text-align:center;font-size:18px;color:#e6dbbb}
+
+@media (max-width:900px){
+  .toolbar .menu-trigger + .pos-tabs{width:calc(100% - 50px)}
+}
+
+/* K8 Intelligence launch point */
+.k8-intel-launch{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 10px;border:1px solid #2f80c9;border-radius:8px;background:linear-gradient(135deg,#123a68,#174ea6);color:#fff;text-decoration:none;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(23,78,166,.22)}
+.k8-intel-launch svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.k8-intel-launch em,.ki-ai-tag{font-style:normal;font-size:9px;font-weight:900;letter-spacing:.5px;padding:2px 5px;border-radius:5px;background:#fff;color:#174ea6}
+.k8-intelligence-side{position:relative;background:rgba(23,78,166,.16)!important;color:#78baff!important;text-decoration:none}
+.k8-intelligence-side .ki-ai-tag{margin-left:auto}
+@media(max-width:720px){.k8-intel-launch{width:39px;min-width:39px;padding:0;justify-content:center}.k8-intel-launch span,.k8-intel-launch em{display:none}.k8-intel-launch svg{width:21px;height:21px}}
+
 </style>
 </head>
-<body class="pos" data-till="{{ till_number }}">
-<div class="bar">
-  <img class="bar-mark" src="{% static 'core/logo-mark.png' %}?v=20261201" alt="POS logo">
-  <span><b id="shop">{{ shop_name }}</b></span>
-  <span>Till <b id="till">-</b></span>
-  <span>Cashier <b id="cashier">-</b></span>
-  <span id="authwrap">Authorized by <b id="authby">-</b></span>
-  <span id="ownerpill" class="pill owner" hidden>Owner: no approvals needed</span>
-  <span class="grow"></span>
-  <span id="conn" class="pill">Server OK</span>
-  <a id="local-fallback-link" class="pill bad" href="/offline/" hidden>Local connection options</a>
-  <span id="clock"></span>
-  <button type="button" id="pwa-install" class="ghost" data-pwa-install hidden>Install</button>
-  <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to light mode" title="Switch to light mode"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg></button>
-  <button id="lock-pos" class="ghost" type="button" title="Lock and put this computer to sleep (Ctrl+Alt+L)">Lock &amp; sleep</button>
-  <span><kbd id="helpkey">F1</kbd> Help</span>
-</div>
 
-<nav class="pos-tabs" role="tablist" aria-label="Point of sale mode">
-  <button type="button" id="standard-tab" role="tab" aria-controls="standard-view" aria-selected="true">Point of sale</button>
-  <button type="button" id="quick-tab" role="tab" aria-controls="quick-view" aria-selected="false">Quick sell</button>
-</nav>
+<body class="pos" data-till="{{ till_number }}">
+
+<!-- SIDEBAR -->
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+<aside class="pos-sidebar" id="pos-sidebar" aria-label="POS navigation">
+
+    <div class="sidebar-header">
+        <div class="sidebar-brand">
+            <div class="sidebar-logo">K8</div>
+            <div class="sidebar-brand-text">
+                <strong>K8 Systems</strong>
+                <small>POINT OF SALE</small>
+            </div>
+        </div>
+
+        <button type="button"
+                id="menu-close"
+                class="sidebar-close"
+                aria-label="Close navigation">
+            &times;
+        </button>
+    </div>
+
+    <div class="sidebar-user">
+        <div class="sidebar-avatar">
+            {{ request.user.username|default:"C"|slice:":1"|upper }}
+        </div>
+        <div class="sidebar-user-info">
+            <strong>{{ request.user.username }}</strong>
+            <small>Cashier terminal</small>
+        </div>
+    </div>
+
+    <nav class="sidebar-navigation">
+
+        <div class="sidebar-label">WORKSPACE</div>
+
+        <button type="button" class="sidebar-item active" id="menu-sales">
+            <span class="sidebar-icon">▦</span>
+            <span>Current Sale</span>
+        </button>
+
+        <button type="button" class="sidebar-item" data-act="shift">
+            <span class="sidebar-icon">▤</span>
+            <span>Sales Summary</span>
+        </button>
+
+        <button type="button" class="sidebar-item" data-act="retrieve">
+            <span class="sidebar-icon">↻</span>
+            <span>Held Sales</span>
+        </button>
+
+        <div class="sidebar-label">PRODUCT TOOLS</div>
+
+        <button type="button" class="sidebar-item" data-act="search">
+            <span class="sidebar-icon">⌕</span>
+            <span>Product Search</span>
+        </button>
+
+        <button type="button" class="sidebar-item" data-act="scan">
+            <span class="sidebar-icon">▣</span>
+            <span>Barcode Scanner</span>
+        </button>
+
+        <a class="sidebar-item k8-intelligence-side" href="/intelligence/">
+            <span class="sidebar-icon" aria-hidden="true">✦</span>
+            <span>K8 Intelligence</span>
+            <span class="ki-ai-tag">AI</span>
+        </a>
+
+        <div class="sidebar-label">ADMINISTRATION</div>
+
+        <!-- CHANGE THIS URL to your manager panel -->
+        <a class="sidebar-item" id="menu-management" href="/app/manager/">
+            <span class="sidebar-icon">▥</span>
+            <span>Management</span>
+        </a>
+
+        <div class="sidebar-label">PREFERENCES</div>
+
+        <!-- CHANGE THIS URL to your printer settings page -->
+        <a class="sidebar-item" id="menu-settings" href="/app/settings/printer/">
+            <span class="sidebar-icon">⚙</span>
+            <span>Settings</span>
+        </a>
+
+        <button type="button" class="sidebar-item" id="sidebar-theme">
+            <span class="sidebar-icon">◐</span>
+            <span>Switch Theme</span>
+        </button>
+
+    </nav>
+</aside>
 
 <div class="work">
-  <div class="left">
+  <!-- SEARCH TOOLBAR -->
+  <div class="toolbar">
+    <button type="button"
+            class="menu-trigger"
+            id="menu-open"
+            aria-label="Open navigation menu"
+            title="Open menu">
+        <span></span>
+        <span></span>
+        <span></span>
+    </button>
+    <a class="k8-intel-launch" href="/intelligence/" title="Open K8 Intelligence" aria-label="Open K8 Intelligence">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.3 9l6.5 3-6.5 2.3L12 21l-2.3-6.7L3 12l6.7-3L12 2.5Z"/><path d="m19 2 .7 2.3L22 5l-2.3.7L19 8l-.7-2.3L16 5l2.3-.7L19 2Z"/></svg>
+      <span>K8 Intelligence</span><em>AI</em>
+    </a>
+    <nav class="pos-tabs" role="tablist" aria-label="Point of sale mode">
+      <button type="button" id="standard-tab" role="tab" aria-controls="standard-view" aria-selected="true" title="Scan and sell">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9v6M10 9v6M13 9v6M16 9v6M4 7V5h2M18 5h2v2M20 17v2h-2M6 19H4v-2"/></svg><span>Scan</span></button>
+      <button type="button" id="quick-tab" role="tab" aria-controls="quick-view" aria-selected="false" title="Quick sell: tap products">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>Quick sell</span></button>
+    </nav>
+    <div class="sbox">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+      <input id="scan" autofocus autocomplete="off" spellcheck="false" aria-label="Scan or type a product code. Use 3*code for a quantity."
+             placeholder="Scan barcode or type a code (3*code for quantity)">
+      <button type="button" id="cam-btn" class="ghost cs-btn camera-icon-btn" aria-label="Scan with camera" title="Scan with camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      <input id="quick-search" type="search" autocomplete="off" spellcheck="false" aria-label="Search or scan products to filter the product list"
+             placeholder="Search products by name or scan a barcode...">
+      <button type="button" id="quick-cam-btn" class="ghost cs-btn camera-icon-btn" aria-label="Scan with camera" title="Scan with camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+    </div>
+  </div>
+
+  <!-- STATUS BAR -->
+  <div class="bar">
+    <img class="bar-mark" src="{% static 'core/logo-mark.png' %}?v=20261201" alt="POS logo">
+    <span><b id="shop">{{ shop_name }}</b></span>
+    <span>Till <b id="till">-</b></span>
+    <span>Cashier <b id="cashier">-</b></span>
+    <span id="authwrap">Authorized by <b id="authby">-</b></span>
+    <span id="ownerpill" class="pill owner" hidden>Owner: no approvals needed</span>
+    <span class="grow"></span>
+    <span id="conn" class="pill">Server OK</span>
+    <a id="local-fallback-link" class="pill bad" href="/offline/" hidden>Local connection options</a>
+    <span id="clock"></span>
+    <button type="button" id="pwa-install" class="ghost" data-pwa-install hidden>Install</button>
+    <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch theme" title="Switch theme (Alt+T)">
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>
+    </button>
+    <button type="button" id="power" title="Shut down the POS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M7 6.5a8 8 0 1 0 10 0"/></svg>Power</button>
+    <kbd id="helpkey" hidden>F1</kbd>
+  </div>
+
+  <!-- LEFT: cart + totals -->
+  <main class="left">
+    <div id="msg" role="status" aria-live="polite"></div>
+
     <div id="standard-view" role="tabpanel" aria-labelledby="standard-tab">
-      <div class="scanrow">
-        <input id="scan" autofocus autocomplete="off" spellcheck="false" aria-label="Scan or type a product code. Use 3*code for a quantity."
-               placeholder="Scan barcode, or type a code (3*code for quantity)">
-        <button type="button" id="cam-btn" class="ghost cs-btn camera-icon-btn" aria-label="Scan with camera" title="Scan with camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
-        <div class="prodrow" id="prodrow" aria-live="polite"></div>
-      </div>
-      <div id="msg" role="status" aria-live="polite"></div>
       <div id="cartpanel"><div class="cartbox" id="cartbox"></div></div>
     </div>
+
     <section id="quick-view" role="tabpanel" aria-labelledby="quick-tab" aria-label="Quick sell products">
-      <div class="scanrow"><input id="quick-search" type="search" autocomplete="off" spellcheck="false"
-             aria-label="Search or scan products to filter the product list"
-             placeholder="Search products or scan a barcode..."><button type="button" id="quick-cam-btn" class="ghost cs-btn camera-icon-btn" aria-label="Scan with camera" title="Scan with camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
       <div id="quick-products" aria-live="polite"></div>
       <button type="button" id="quick-more" class="ghost" hidden>More products</button>
       <div id="quick-msg" role="status" aria-live="polite"></div>
+      <button type="button" id="trolley" title="Go to totals">
+        <span class="cart-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h3l2.5 12h11L21 7H6"/><circle cx="9" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/></svg><span id="tr-count">0</span></span>
+        <b>Trolley</b><span id="tr-total">0.00</span>
+      </button>
     </section>
-  </div>
-  <div class="right">
+
     <div id="quick-cart-host" aria-label="Current sale"><strong class="quick-cart-label">Current sale</strong></div>
+
+    <div class="prodrow" id="prodrow" aria-live="polite"></div>
+
     <div class="panel" id="totals">
-      <div class="tot"><span>Items</span><span id="t-count">0</span></div>
-      <div class="tot"><span>Subtotal</span><span id="t-sub">0.00</span></div>
-      <div class="tot"><span>Discount</span><span id="t-disc">0.00</span></div>
-      <div class="tot" id="t-vatrow" hidden><span>VAT included</span><span id="t-vat">0.00</span></div>
-      <div class="grandlbl">Total payable (KES)</div>
-      <div class="grand" id="t-total">0.00</div>
+      <div class="tl">
+        <div class="tot"><span>Items</span><span id="t-count">0</span></div>
+        <div class="tot"><span>Customer</span><b id="t-cust">-</b></div>
+      </div>
+      <div class="tr">
+        <div class="tot"><span>Subtotal</span><span id="t-sub">0.00</span></div>
+        <div class="tot"><span>Discount</span><span id="t-disc">0.00</span></div>
+        <div class="tot" id="t-vatrow" hidden><span>Tax (VAT)</span><span id="t-vat">0.00</span></div>
+        <div class="gt"><div class="grandlbl">Total payable (KES)</div><div class="grand" id="t-total">0.00</div></div>
+      </div>
     </div>
-    <div class="panel"><div class="tot"><span>Customer</span><span id="t-cust" style="color:var(--text)">-</span></div></div>
     <div class="panel hints" id="hints"></div>
-  </div>
+  </main>
+
+  <!-- RIGHT: button grid. Every data-act runs the same action as its keyboard shortcut. -->
+  <aside class="right" id="actionbar" role="toolbar" aria-label="Sale actions">
+
+    <div class="kgrid top">
+      <button type="button" class="k red" data-act="remove" title="Remove selected line"><kbd class="hk">Del</kbd>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Delete</button>
+      <button type="button" class="k" data-act="search" title="Search products"><kbd class="hk" data-k="search"></kbd>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>Search</button>
+      <button type="button" class="k" data-act="quantity" title="Change quantity"><kbd class="hk" data-k="quantity"></kbd>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/></svg>Quantity</button>
+      <button type="button" class="k" data-act="customer" title="Customer details"><kbd class="hk" data-k="customer"></kbd>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c.7-3.5 3.2-5.3 7.5-5.3s6.8 1.8 7.5 5.3"/></svg>Customer</button>
+    </div>
+
+    <div class="kgrid methods">
+      <button type="button" class="k cash" data-act="cash" title="Pay with cash">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/></svg>Cash</button>
+      <button type="button" class="k mpesa" data-act="mpesa" title="Pay with M-PESA">
+        <svg class="ic logo" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="1.5" width="16" height="21" rx="3.5" fill="#43b02a"/><path d="M8 16V8l4 5 4-5v8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="19.6" r=".9" fill="#fff"/></svg>M-PESA</button>
+      <button type="button" class="k card" data-act="card" title="Pay with card">
+        <svg class="ic logo wide" viewBox="0 0 32 20" aria-hidden="true"><circle cx="11" cy="10" r="9" fill="#eb001b"/><circle cx="21" cy="10" r="9" fill="#f79e1b"/><path d="M16 2.52A9 9 0 0 1 16 17.48A9 9 0 0 1 16 2.52z" fill="#ff5f00"/></svg>Card</button>
+      <button type="button" class="k" data-act="payment" title="Split payment: cash and M-PESA">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v6M12 9l-6 6v6M12 9l6 6v6"/></svg>Split</button>
+    </div>
+
+    <div class="mark" aria-hidden="true">
+      <img src="{% static 'core/logo-mark.png' %}?v=20261201" alt=""><b>{{ shop_name }}</b>
+    </div>
+
+    <div class="kgrid bottom">
+      <button type="button" class="k" data-act="discount" title="Discount"><kbd class="hk" data-k="discount"></kbd>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>Discount</button>
+      <button type="button" class="k" data-act="price" title="Change price (supervisor)">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/></svg>Price</button>
+      <button type="button" class="k" data-act="shift" title="Shift report and cash count"><kbd class="hk" data-k="shift"></kbd>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h18v6H3zM5 14l2-8h10l2 8"/><path d="M10 17h4"/></svg>Shift</button>
+      <button type="button" class="k" data-act="print" title="Print or reprint a receipt"><kbd class="hk" data-k="print"></kbd>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg>Receipt</button>
+
+      <button type="button" class="k" data-act="hold" title="Hold sale"><kbd class="hk" data-k="hold"></kbd><span class="badge" id="held-badge" hidden>0</span>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>Hold sale</button>
+      <button type="button" class="k" data-act="refund" title="Refund"><kbd class="hk" data-k="refund"></kbd>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Refund</button>
+      <button type="button" class="k green span2" data-act="payment" title="Take payment"><kbd class="hk" data-k="payment"></kbd>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Payment<small id="ab-total">0.00</small></button>
+
+      <button type="button" class="k" id="lock-pos" title="Lock and put this computer to sleep (Ctrl+Alt+L)"><kbd class="hk">Ctrl+Alt+L</kbd>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Lock</button>
+      <button type="button" class="k" data-act="retrieve" title="Retrieve a held sale"><kbd class="hk" data-k="retrieve"></kbd>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4z"/><path d="m9 12 3-3 3 3m-3-3v7"/></svg>Retrieve</button>
+      <button type="button" class="k red" data-act="void" title="Void the whole sale">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>Void order</button>
+      <button type="button" class="k" data-act="more" title="More: help, approvals, theme..."><kbd class="hk" data-k="more"></kbd>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>More</button>
+    </div>
+  </aside>
 </div>
-<div class="actionbar" id="actionbar" role="toolbar" aria-label="Sale actions">
-  <button type="button" class="ghost" data-act="search" aria-label="Search products" title="Search products">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><span class="action-label">Search</span>
-  </button>
-  <button type="button" class="ghost" data-act="quantity" aria-label="Change quantity" title="Change quantity">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/><path d="M8 5v4m8 1v4m-5 1v4"/></svg><span class="action-label">Qty</span>
-  </button>
-  <button type="button" class="ghost" data-act="hold" aria-label="Hold sale" title="Hold sale">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M9 8v8m6-8v8"/></svg><span class="action-label">Hold</span>
-  </button>
-  <button type="button" class="ghost" data-act="retrieve" aria-label="Retrieve held sale" title="Retrieve held sale">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4z"/><path d="m9 12 3-3 3 3m-3-3v7"/></svg><span class="action-label">Retrieve</span>
-  </button>
-  <button type="button" class="ghost" data-act="customer" aria-label="Customer details" title="Customer details">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.7-3.5 3.2-5.3 7.5-5.3s6.8 1.8 7.5 5.3"/></svg><span class="action-label">Customer</span>
-  </button>
-  <button type="button" class="ghost" data-act="more" aria-label="More POS actions" title="More POS actions">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span class="action-label">More</span>
-  </button>
-  <button type="button" class="pay" data-act="payment" aria-label="Choose payment method" title="Choose payment method">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 10h18m-13 5h4"/></svg><span>Pay</span><small id="ab-total">0.00</small>
-  </button>
-</div>
+
 <iframe id="printframe" title="Receipt printer"></iframe>
 <div id="dialogs"></div>
 
@@ -315,6 +587,14 @@
   var $ = function (id) { return document.getElementById(id); };
   var S = { cfg: null, cart: null, sel: -1, lastSale: null, stack: [], busy: false };
   var printWatch = 0;
+
+  /* Payment method icons (used in the payment dialogs) */
+  var PM_ICON = {
+    MPESA: '<svg class="pm-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="1.5" width="16" height="21" rx="3.5" fill="#43b02a"/><path d="M8 16V8l4 5 4-5v8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="19.6" r=".9" fill="#fff"/></svg>',
+    CARD: '<svg class="pm-ic wide" viewBox="0 0 32 20" aria-hidden="true"><circle cx="11" cy="10" r="9" fill="#eb001b"/><circle cx="21" cy="10" r="9" fill="#f79e1b"/><path d="M16 2.52A9 9 0 0 1 16 17.48A9 9 0 0 1 16 2.52z" fill="#ff5f00"/></svg>',
+    CASH: '<svg class="pm-ic line" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/></svg>'
+  };
+  function pmIcon(code) { return PM_ICON[String(code || "").toUpperCase()] || PM_ICON.CASH; }
 
   /* ---------- helpers ---------- */
   function csrf() { var m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : ""; }
@@ -378,14 +658,14 @@
     if (e.key === "Escape") { e.preventDefault(); if (d) closeDialog(d); else { (document.body.classList.contains("quick-mode") ? $("quick-search") : $("scan")).value = ""; } return; }
     if (d) {
       if (d.onKey && d.onKey(e)) { return; }
-      if (e.key === "Tab") {                                   // keep Tab inside the dialog
+      if (e.key === "Tab") {
         var f = d.root.querySelectorAll("input,select,button,textarea,[tabindex='0']");
         if (!f.length) return;
         var a = f[0], z = f[f.length - 1];
         if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
         else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
       }
-      if (/^F\d{1,2}$/.test(e.key)) e.preventDefault();       // no shortcut works behind an open dialog
+      if (/^F\d{1,2}$/.test(e.key)) e.preventDefault();
       return;
     }
     if (e.altKey && !e.ctrlKey && !e.shiftKey && String(e.key).toLowerCase() === "t") {
@@ -401,16 +681,16 @@
     if (e.key === "ArrowDown") { e.preventDefault(); moveSel(1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); moveSel(-1); }
     else if (e.key === "Delete") { e.preventDefault(); removeSelected(); }
-    else if (/^F\d{1,2}$/.test(e.key)) { e.preventDefault(); }   // unassigned F-keys do nothing (not even reload)
+    else if (/^F\d{1,2}$/.test(e.key)) { e.preventDefault(); }
   }, true);
 
-  /* Touch action bar: each button runs the same action as its keyboard shortcut. */
+  /* Action dock: each button runs the same action as its keyboard shortcut. */
   document.getElementById("actionbar").addEventListener("click", function (e) {
     var b = e.target.closest("[data-act]");
     if (!b || topDialog() || !S.keymap) return;
     run(b.getAttribute("data-act"));
   });
-  (function () {                                            // mirror the total into the Pay button
+  (function () {
     var src = document.getElementById("t-total"), dst = document.getElementById("ab-total");
     function copy() { dst.textContent = src.textContent; }
     new MutationObserver(copy).observe(src, { childList: true, characterData: true, subtree: true }); copy();
@@ -421,7 +701,6 @@
   function selItem() { var it = items(); return S.sel >= 0 && S.sel < it.length ? it[S.sel] : null; }
   function moveSel(d) { var n = items().length; if (!n) return; S.sel = Math.max(0, Math.min(n - 1, S.sel + d)); renderCart(); }
   var LOGO = "{% static 'core/logo-mark.png' %}?v=20261201", LOGO_PRINT = "{% static 'core/receipt-logo.png' %}?v=20261201";
-  /* A product picture, or the POS logo when there is none (or the file is missing). */
   function pic(it, cls) {
     var src = it && it.image ? it.image : "";
     return '<img class="' + cls + (src ? "" : " nopic") + '" src="' + esc(src || LOGO) + '" alt="" ' +
@@ -443,16 +722,16 @@
     if (!c.items.length) {
       box.innerHTML = '<div class="empty">Scan a product to start the sale.</div>';
     } else {
-      var h = '<table><thead><tr><th>Product</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Volume</th><th class="num">Total</th></tr></thead><tbody>';
+      var h = '<table><thead><tr><th>Product name</th><th class="num">Quantity</th><th class="num">Price</th><th class="num">Amount</th></tr></thead><tbody>';
       c.items.forEach(function (it, i) {
         var sub = [];
         if (it.pack) sub.push(esc(it.pack));
         if (it.selling_unit) sub.push(esc(it.selling_unit));
+        if (it.total_volume_ml != null) sub.push(fmt(it.total_volume_ml) + " ml");
         if (Number(it.discount) > 0) sub.push("Discount -" + fmt(it.discount));
         if (it.price_changed) sub.push("Price changed (list " + fmt(it.list_price) + ")");
         h += '<tr class="' + (i === S.sel ? "sel" : "") + '" data-item-index="' + i + '"><td>' + pic(it, "thumb") + esc(it.name) + (sub.length ? "<small>" + sub.join(" &middot; ") + "</small>" : "") +
-          '</td><td class="num">' + it.quantity + '</td><td class="num">' + fmt(it.unit_price) + '</td><td class="num">' +
-          (it.total_volume_ml == null ? "—" : fmt(it.total_volume_ml) + " ml") + '</td><td class="num"><b>' + fmt(it.line_total) + "</b></td></tr>";
+          '</td><td class="num">' + it.quantity + '</td><td class="num">' + fmt(it.unit_price) + '</td><td class="num">' + fmt(it.line_total) + "</td></tr>";
       });
       box.innerHTML = h + "</tbody></table>";
       var row = box.querySelector("tr.sel"); if (row && row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
@@ -460,6 +739,7 @@
     $("t-count").textContent = c.count || 0; $("t-sub").textContent = fmt(c.subtotal || 0);
     $("t-disc").textContent = fmt(c.discount || 0); $("t-total").textContent = fmt(c.total || 0);
     $("t-vatrow").hidden = c.vat_included == null; if (c.vat_included != null) $("t-vat").textContent = fmt(c.vat_included);
+    syncShelf(c);
     $("t-cust").textContent = (c.customer || "-") + (c.customer_pin ? "  (" + c.customer_pin + ")" : "");
     $("totals").className = "panel";
     renderProduct();
@@ -480,9 +760,7 @@
     renderCart();
   });
 
-  /* ---------- approval window ----------
-     When the server says a supervisor must approve (HTTP 409), ask for the approver's own login, get a
-     single-use token, and send the SAME request again with it. Closing this window just cancels. */
+  /* ---------- approval window ---------- */
   var ACTION_LABEL = { refund: "Approve a refund", remove_item: "Remove item from sale", void_sale: "Void the sale", price_change: "Change price",
                        exceptional_discount: "Exceptional discount" };
   function askApproval(request) {
@@ -511,7 +789,6 @@
       d.onKey = function (e) { if (e.key === "Enter") { e.preventDefault(); go(); return true; } return false; };
     });
   }
-  /* Run a cart action; if approval is needed, ask and retry once with the token. */
   function act(url, body, opts) {
     opts = opts || {};
     return api("POST", url, body).then(function (r) {
@@ -534,10 +811,11 @@
     var qty = 1, code = raw, m = raw.match(/^(\d{1,4})\s*[*x]\s*(.+)$/i);
     if (m) { qty = parseInt(m[1], 10); code = m[2]; }
     say("");
+    S.flyFrom = document.body.classList.contains("quick-mode") ? null : origin($("scan"));
     api("POST", "/api/catalog/scan/", { code: code }).then(function (r) {
       if (!r.ok) {
         say(r.error || "Code not found.", "err");
-        if (r.add_url) {            // only managers/owners get this: the product form opens with the barcode filled in
+        if (r.add_url) {
           var a = document.createElement("a");
           a.href = r.add_url; a.textContent = " Add this product"; a.style.textDecoration = "underline";
           $("msg").appendChild(a);
@@ -551,6 +829,7 @@
   }
   function addedMessage(r) {
     if (r.ok) {
+      fly();
       var it = selItem();
       if (it) say("Added: " + it.name + (it.selling_unit ? " · " + it.selling_unit + " · " + fmt(it.total_volume_ml) + " ml" : "") +
         "  x" + it.quantity + "  =  " + fmt(it.line_total), "ok");
@@ -621,7 +900,7 @@
     chooseSellingUnit(p, qty || 1, null);
   }
   function removeSelected() {
-    var it = selItem(); if (!it) { say("Select a line first (Up / Down).", "err"); return; }
+    var it = selItem(); if (!it) { say("Select a line first (tap it, or Up / Down).", "err"); return; }
     var go = function () { act("/api/sales/cart/remove/", { item_id: it.id }, { detail: it.name }).then(function (r) { if (r.ok) say("Removed: " + it.name, "ok"); }); };
     if (S.cfg.owner) confirmBox("Remove " + it.name + " from the sale?", go); else go();
   }
@@ -639,7 +918,7 @@
     d.onKey = function (e) { if (e.key === "Enter") { e.preventDefault(); go(); return true; } return false; };
   }
   function changeQty() {
-    var it = selItem(); if (!it) { say("Select a line first (Up / Down).", "err"); return; }
+    var it = selItem(); if (!it) { say("Select a line first (tap it, or Up / Down).", "err"); return; }
     promptBox("Quantity: " + it.name, "New quantity", it.quantity, function (v, d, fail) {
       if (!/^\d+$/.test(v.trim()) || parseInt(v, 10) < 1) { fail("Enter a whole number, 1 or more."); return; }
       closeDialog(d);
@@ -647,7 +926,7 @@
     }, "Lowering a quantity removes scanned stock, so it needs a supervisor (unless you are the owner).");
   }
   function discount() {
-    var it = selItem(); if (!it) { say("Select a line first (Up / Down).", "err"); return; }
+    var it = selItem(); if (!it) { say("Select a line first (tap it, or Up / Down).", "err"); return; }
     promptBox("Discount: " + it.name, "Amount (KES) or percent, e.g. 200 or 5%", "", function (v, d, fail) {
       v = v.trim(); if (!v) { fail("Enter an amount or a percentage."); return; }
       var body = { item_id: it.id };
@@ -657,7 +936,7 @@
     }, "Small discounts need nothing more; larger ones need a supervisor (unless you are the owner).");
   }
   function changePrice() {
-    var it = selItem(); if (!it) { say("Select a line first (Up / Down).", "err"); return; }
+    var it = selItem(); if (!it) { say("Select a line first (tap it, or Up / Down).", "err"); return; }
     promptBox("Change price: " + it.name, "New price per unit (KES)", it.unit_price, function (v, d) {
       closeDialog(d);
       act("/api/sales/cart/price/", { item_id: it.id, price: v }, { detail: it.name + " to " + v }).then(function (r) { if (r.ok) say("Price changed.", "ok"); });
@@ -690,7 +969,7 @@
     d.onKey = function (e) { if (e.key === "Enter") { e.preventDefault(); go(); return true; } return false; };
   }
 
-  /* ---------- search (F2) ---------- */
+  /* ---------- search ---------- */
   function search() {
     var results = [], idx = 0, timer = null, offset = 0, hasMore = false, queryVersion = 0, loading = false;
     var browseMode = window.matchMedia && window.matchMedia("(max-width: 1200px), (pointer: coarse)").matches;
@@ -756,7 +1035,7 @@
     if (!items().length) { say("There is nothing to hold.", "err"); return; }
     promptBox("Hold this sale", "Label (optional, e.g. customer name)", "", function (v, d) {
       closeDialog(d);
-      api("POST", "/api/sales/cart/hold/", { label: v }).then(function (r) { if (r.ok) { setCart(r.cart); S.sel = -1; say("Sale held. F6 brings it back.", "ok"); } else say(r.error, "err"); });
+      api("POST", "/api/sales/cart/hold/", { label: v }).then(function (r) { if (r.ok) { setCart(r.cart); S.sel = -1; updateHeld(); say("Sale held. Tap Retrieve to bring it back.", "ok"); } else say(r.error, "err"); });
     });
   }
   function retrieve() {
@@ -765,7 +1044,7 @@
       if (!r.ok) { say(r.error, "err"); return; }
       pickList("Held sales", r.held, function (h) { return esc(h.label || "Sale #" + h.id) + " <small>" + h.items + " items &middot; " + esc(h.cashier) + "</small>"; },
         function (h) { return fmt(h.total); }, "No held sales.", function (h) {
-          api("POST", "/api/sales/held/resume/", { sale_id: h.id }).then(function (x) { if (x.ok) { setCart(x.cart); say("Sale resumed.", "ok"); } else say(x.error, "err"); });
+          api("POST", "/api/sales/held/resume/", { sale_id: h.id }).then(function (x) { if (x.ok) { setCart(x.cart); updateHeld(); say("Sale resumed.", "ok"); } else say(x.error, "err"); });
         });
     });
   }
@@ -797,11 +1076,7 @@
     };
   }
 
-  /* ---------- payment and completion ----------
-     ONE checkout for every way of paying: cash only, M-PESA only, or both on the same sale.
-     What is already paid (M-PESA payments chosen, cash taken) is kept here in S.tender, in cents. Nothing is
-     sent to the server until the balance is zero; then ONE request completes the sale and the server checks
-     every figure again. If the cart changes, the part payments are cleared. */
+  /* ---------- payment and completion ---------- */
   function cents(x) { return Math.round(Number(x) * 100); }
   function money(c) { return fmt(c / 100); }
   function tender() {
@@ -814,6 +1089,9 @@
     var t = tender(), paid = t.cashC;
     t.mpesa.forEach(function (p) { paid += p.c; });
     return t.total - paid;
+  }
+  function cardNotReady() {
+    say("Card payments are not connected on this till yet. Use Cash or M-PESA, or ask the manager.", "err");
   }
   function payment() {
     var c = S.cart; if (!c || !items().length) { say("The sale is empty. Scan a product first.", "err"); return; }
@@ -830,12 +1108,19 @@
     var d = openDialog('<h2>Payment method</h2><div class="grandlbl">Total payable (KES)</div><div class="grand" style="text-align:left">' + money(t.total) + "</div>" + info +
       '<ul class="opts">' + ms.map(function (m, i) {
       return '<li class="pay-option ' + (m.enabled ? "on" : "off") + '"><button type="button" class="pay-method" data-payment-index="' + i +
-        '"' + (m.enabled ? "" : " disabled") + ' aria-label="Choose ' + esc(m.label) + ' payment"><span><b>' + (i + 1) + ". " + esc(m.label) +
+        '"' + (m.enabled ? "" : " disabled") + ' aria-label="Choose ' + esc(m.label) + ' payment"><span class="pm-label">' + pmIcon(m.code) + '<b>' + (i + 1) + ". " + esc(m.label) +
         '</b></span><span><span class="method-desktop">' + (m.enabled ? "Press " + (i + 1) : "Not available") +
         '</span><span class="method-touch">' + (m.enabled ? "Tap to choose" : "Not available") + "</span></span></button></li>";
     }).join("") + '</ul><div class="btns">' + (staged ? '<button class="ghost" id="py-clr" type="button">Start over (C)</button>' : "") +
       '<button class="ghost" id="py-no" type="button">Back (Esc)</button><button id="py-ok" data-first type="button">Cash (Enter)</button></div>');
-    function pick(i) { var m = ms[i]; if (!m || !m.enabled) return; closeDialog(d); if (m.code === "MPESA") mpesa(); else complete(); }
+    function pick(i) {
+      var m = ms[i]; if (!m || !m.enabled) return;
+      closeDialog(d);
+      var code = String(m.code || "").toUpperCase();
+      if (code === "MPESA") mpesa();
+      else if (code === "CARD") cardNotReady();
+      else complete();
+    }
     function clear() { S.tender = null; closeDialog(d); payment(); }
     Array.prototype.forEach.call(d.root.querySelectorAll("[data-payment-index]"), function (button) {
       button.addEventListener("click", function () { pick(Number(button.getAttribute("data-payment-index"))); });
@@ -849,7 +1134,6 @@
       return false;
     };
   }
-  /* Send the sale to the server: the M-PESA payments chosen so far plus (if any) the cash handed over in total. */
   function finish(cashTendered, d, onErr) {
     if (S.busy) return;
     var t = tender(), body = { mpesa_ids: t.mpesa.map(function (p) { return p.id; }) };
@@ -894,13 +1178,14 @@
     else if (r.etims === "PENDING") note += " eTIMS signature pending (will retry). " + (r.etims_note || "");
     else if (r.etims === "REJECTED") note += " eTIMS REJECTED: tell the manager. " + (r.etims_note || "");
     say(note, r.etims === "REJECTED" ? "err" : "ok");
+    if (document.body.classList.contains("quick-mode")) queryQuick(true); else quickResults = [];
     printSale(r.sale_id, false);
   }
   function mpesa() {
     var t = tender(), rows = [], idx = 0, poller = null, stkTimer = null, pullTimer = null, pulling = false, codeFilter = "", mcfg = S.cfg.mpesa || {};
     var left0 = leftC(); if (left0 <= 0) { say("Nothing is left to pay.", "err"); return; }
     var whole = left0 % 100 === 0 ? String(left0 / 100) : (left0 / 100).toFixed(2);
-    var d = openDialog('<h2>M-PESA payment</h2><div class="grandlbl">' + (left0 === t.total ? "Total payable" : "Still to pay") + ' (KES)</div><div class="grand" style="text-align:left">' + money(left0) + "</div>" +
+    var d = openDialog('<h2 class="pm-label">' + PM_ICON.MPESA + 'M-PESA payment</h2><div class="grandlbl">' + (left0 === t.total ? "Total payable" : "Still to pay") + ' (KES)</div><div class="grand" style="text-align:left">' + money(left0) + "</div>" +
       '<p class="note"> </p>' +
       (mcfg.till_capture ? "" : '<p class="err">M-PESA capture is not set up on this shop yet. Ask the manager.</p>') +
       '<ul class="opts" id="mp-list"></ul>' +
@@ -952,7 +1237,6 @@
         paint();
       });
     }
-    /* Ask the online server for payments it has confirmed that this PC does not hold yet. */
     function pull(manual) {
       if (pulling) return; pulling = true;
       var b = $("mp-pull"), el = $("mp-sync"); if (manual && b) b.disabled = true;
@@ -966,7 +1250,6 @@
         poll();
       });
     }
-    /* Look a payment up by its M-PESA code. This only finds payments Safaricom has already confirmed. */
     function find() {
       var code = cleanCode($("mp-code").value), out = $("mp-found"), er = $("mp-err");
       out.textContent = ""; er.textContent = "";
@@ -985,7 +1268,6 @@
         else er.textContent = (r.pull_error ? r.pull_error + " " : "") + "No confirmed payment with that code has reached this system yet. Press Get latest payments and try again in a minute. If it never appears, ask the manager to check Reconciliation.";
       });
     }
-    /* Add one confirmed payment. If that clears the balance the sale completes; otherwise back to the list. */
     function take(id, c, receipt) {
       if (S.busy) return;
       if (c > leftC()) { $("mp-err").textContent = "That payment is more than what is left to pay (" + money(leftC()) + "). Overpayments come in the next update."; return; }
@@ -1039,7 +1321,7 @@
     var c = S.cart; if (!c || !items().length) { say("The sale is empty. Scan a product first.", "err"); return; }
     var t = tender(), due = leftC(), partly = due < t.total;
     if (due <= 0) { say("Nothing is left to pay.", "err"); return; }
-    var d = openDialog('<h2>Cash payment</h2>' + (partly ? '<p class="note">Sale total ' + money(t.total) + ". Already paid " + money(t.total - due) + ".</p>" : "") +
+    var d = openDialog('<h2 class="pm-label">' + PM_ICON.CASH + 'Cash payment</h2>' + (partly ? '<p class="note">Sale total ' + money(t.total) + ". Already paid " + money(t.total - due) + ".</p>" : "") +
       '<div class="grandlbl">' + (partly ? "Cash still to pay" : "Total payable") + ' (KES)</div><div class="grand" style="text-align:left">' + money(due) + "</div>" +
       '<label>Cash received (KES)</label><input id="cp-in" data-first inputmode="decimal" autocomplete="off" value="' + (due / 100).toFixed(2) + '">' +
       '<div class="tot" style="margin-top:10px"><span>Change</span><b id="cp-ch" style="color:var(--text);font-size:22px">0.00</b></div><div class="err" id="cp-err"></div>' +
@@ -1139,10 +1421,7 @@
     d.onKey = function (e) { if (e.key === "Enter") { e.preventDefault(); closeDialog(d); return true; } return false; };
   }
 
-  /* ---------- refunds (Alt+R) ----------
-     Ask -> a supervisor approves (stock goes back) -> the customer is paid back. Cash is handed over here and leaves
-     the drawer figure; M-PESA is paid back outside and a supervisor records the M-PESA code. Every step is checked
-     again by the server; nothing here is trusted. */
+  /* ---------- refunds ---------- */
   function refundMenu() {
     if (!S.cfg.can.refund) { say("You are not allowed to start refunds.", "err"); return; }
     var d = openDialog('<h2>Refunds</h2><ul class="opts"><li class="on"><span>1. New refund</span><span>press 1</span></li>' +
@@ -1169,7 +1448,7 @@
       var unit = l.selling_unit ? " <small>" + esc(l.selling_unit) + " · " + esc(l.volume_per_unit_ml) + " ml each</small>" : "";
       var remainingVolume = l.left_volume_ml != null ? " <small>" + esc(l.left_volume_ml) + " ml</small>" : "";
       return "<tr><td>" + esc(l.name) + (l.pack ? " <small>" + esc(l.pack) + "</small>" : "") + unit + "</td><td>" + l.sold + "</td><td>" + l.left + remainingVolume + "</td><td>" +
-        (l.left > 0 ? '<input class="rl-q" data-id="' + l.item_id + '" inputmode="numeric" autocomplete="off" value="0" style="width:56px">' : "done") + "</td></tr>";
+        (l.left > 0 ? '<input class="rl-q" data-id="' + l.item_id + '" inputmode="numeric" autocomplete="off" value="0" style="width:64px">' : "done") + "</td></tr>";
     }).join("");
     var requestKey = window.crypto && typeof window.crypto.randomUUID === "function"
       ? window.crypto.randomUUID()
@@ -1178,7 +1457,7 @@
       '. Type how many of each item come back.</p><table class="rl"><tr><th>Item</th><th>Sold</th><th>Left</th><th>Refund</th></tr>' + rows + "</table>" +
       '<label>Pay the customer back by</label><select id="rl-method"><option value="CASH">Cash</option><option value="MPESA">M-PESA</option></select>' +
       '<label>Reason (optional)</label><input id="rl-reason" autocomplete="off" placeholder="e.g. bottle was faulty">' +
-      '<label><input type="checkbox" id="rl-back" checked style="width:auto"> Goods are fine to sell again (put back in stock)</label>' +
+      '<label><input type="checkbox" id="rl-back" checked style="width:auto;min-height:0"> Goods are fine to sell again (put back in stock)</label>' +
       '<div class="err" id="rl-err"></div><div class="btns"><button class="ghost" id="rl-no" type="button">Cancel (Esc)</button><button id="rl-ok" type="button">Ask for approval (Enter)</button></div>');
     var first = d.root.querySelector(".rl-q"); if (first) { first.focus(); first.select(); }
     var go = function () {
@@ -1205,7 +1484,7 @@
   function refundApprove(rf) {
     act("/api/sales/refund/" + rf.id + "/approve/", {}, { detail: "refund " + rf.number + " of KES " + fmt(rf.total) }).then(function (r) {
       if (r.ok) { refundApproved(r.refund, r); }
-      else if (r.cancelled) say("Not approved yet. The request is saved: Alt+R then 2 to approve it later.", "err");
+      else if (r.cancelled) say("Not approved yet. The request is saved: More > Refunds > waiting list to approve it later.", "err");
     });
   }
   function etimsNote(r) {
@@ -1221,7 +1500,7 @@
       say("Refund " + rf.number + " approved." + note, bad ? "err" : "ok");
       confirmBox("Refund " + rf.number + " approved. Hand KES " + fmt(rf.total) + " cash to the customer now?", function () { refundCash(rf); });
     } else {
-      say("Refund " + rf.number + " approved. It goes back by M-PESA: a supervisor records the M-PESA code under Alt+R, 2 once paid." + note, bad ? "err" : "ok");
+      say("Refund " + rf.number + " approved. It goes back by M-PESA: a supervisor records the M-PESA code under Refunds once paid." + note, bad ? "err" : "ok");
     }
   }
   function refundCash(rf) {
@@ -1312,21 +1591,107 @@
     }
   }
 
+  function updateHeld() {
+    if (!S.cfg || !S.cfg.can || !S.cfg.can.hold) return;
+    api("GET", "/api/sales/held/").then(function (r) {
+      var b = $("held-badge"); if (!b || !r.ok) return;
+      var n = (r.held || []).length; b.textContent = n; b.hidden = !n;
+    });
+  }
+  setInterval(updateHeld, 20000);
+
   var ACTIONS = { help: help, search: search, scan: function () { var input = document.body.classList.contains("quick-mode") ? $("quick-search") : $("scan"); input.focus(); input.select(); }, quantity: changeQty, hold: hold, retrieve: retrieve,
                   discount: discount, payment: payment, complete: complete, print: printMenu, shift: shiftSummary, approval: approvalMenu, customer: customer,
-                  refund: refundMenu, more: moreMenu };
+                  refund: refundMenu, more: moreMenu,
+                  remove: removeSelected, price: changePrice, "void": voidSale, lock: lockPos,
+                  cash: function () { if (!items().length) { say("The sale is empty. Scan a product first.", "err"); return; } complete(); },
+                  card: function () { if (!items().length) { say("The sale is empty. Scan a product first.", "err"); return; } cardNotReady(); },
+                  mpesa: function () {
+                    if (!items().length) { say("The sale is empty. Scan a product first.", "err"); return; }
+                    var m = (S.cfg.payment_methods || []).filter(function (x) { return x.code === "MPESA"; })[0];
+                    if (m && !m.enabled) { say("M-PESA is not available on this till.", "err"); return; }
+                    mpesa();
+                  } };
   function run(a) { if (ACTIONS[a]) ACTIONS[a](); }
+  window.posRun = function (a) { if (S.cfg && !S.stack.length) run(a); };  /* sidebar hook */
+
+  /* ---------- trolley, flight, live stock ---------- */
+  function origin(el) {
+    var img = el.querySelector("img");
+    return { r: (img || el).getBoundingClientRect(), src: img ? img.src : LOGO };
+  }
+  function pulse(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  function fly() {
+    var from = S.flyFrom; S.flyFrom = null;
+    if (!from) return;
+    var quick = document.body.classList.contains("quick-mode");
+    var target = quick ? document.querySelector("#trolley .cart-ic") : $("t-total");
+    function land() { if (quick) pulse($("trolley"), "bump"); pulse($("totals"), "flash"); }
+    if (!document.body.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { land(); return; }
+    var to = target.getBoundingClientRect(), size = 84;
+    var x = from.r.left + from.r.width / 2 - size / 2, y = from.r.top + from.r.height / 2 - size / 2;
+    var dx = to.left + to.width / 2 - size / 2 - x, dy = to.top + to.height / 2 - size / 2 - y;
+    var img = document.createElement("img");
+    img.className = "flyer"; img.alt = ""; img.src = from.src;
+    img.style.cssText = "left:" + x + "px;top:" + y + "px;width:" + size + "px;height:" + size + "px";
+    document.body.appendChild(img);
+    img.animate([
+      { transform: "translate(0,0) scale(1)" },
+      { transform: "translate(" + dx * 0.45 + "px," + (Math.min(0, dy) - 110) + "px) scale(1.15) rotate(-12deg)", offset: 0.4 },
+      { transform: "translate(" + dx + "px," + dy + "px) scale(.28) rotate(18deg)" }
+    ], { duration: 800, easing: "cubic-bezier(.45,.05,.4,1)", fill: "forwards" }).onfinish = function () { img.remove(); land(); };
+  }
+  function syncShelf(c) {
+    c = c || { items: [] };
+    $("tr-count").textContent = c.count || 0; $("tr-total").textContent = "KES " + fmt(c.total || 0);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-quick-product]"), function (tile) {
+      var stock = Number(tile.getAttribute("data-stock")), used = 0, other = false;
+      (c.items || []).forEach(function (it) {
+        var same = it.product_id != null ? String(it.product_id) === tile.getAttribute("data-quick-product") : it.name === tile.getAttribute("data-name");
+        if (!same) return;
+        if (it.pack || (it.selling_unit && !/^(full|bottle)/i.test(it.selling_unit))) other = true; else used += Number(it.quantity);
+      });
+      var el = tile.querySelector(".qp-stock"); if (!el || !isFinite(stock)) return;
+      el.textContent = "Stock " + (stock - used) + (other ? " (open measure in trolley)" : "");
+      el.classList.toggle("low", stock - used <= 3);
+    });
+  }
+  $("trolley").addEventListener("click", function () {
+    $("totals").scrollIntoView({ behavior: "smooth", block: "nearest" }); pulse($("totals"), "flash");
+  });
+
+  /* ---------- power ---------- */
+  $("power").addEventListener("click", function () {
+    if (!S.cfg || S.busy || S.stack.length) return;
+    if (items().length) { say("Hold or void the current sale before shutting down.", "err"); return; }
+    confirmBox("Shut down this POS? The till will be locked. Your shift stays open until you close it under Shift.", function () {
+      api("POST", "/api/pos/lock/", {}).then(function (r) {
+        if (!r.ok) { say(r.error || "Could not shut down this till.", "err"); return; }
+        var till = S.cfg.till_number, screen = document.createElement("div");
+        S.stack.push({});
+        window.addEventListener("keydown", function (e) { if (e.key !== "Tab" && e.key !== "Enter") e.preventDefault(); e.stopImmediatePropagation(); }, true);
+        screen.className = "off-screen";
+        screen.innerHTML = '<h1>POS is off</h1><p>The till is locked. You can now close this window or switch off the computer.</p><button type="button">Turn POS on</button>';
+        screen.querySelector("button").onclick = function () { location.replace("/app/pos/?till=" + encodeURIComponent(till)); };
+        if (document.activeElement) document.activeElement.blur();
+        document.body.appendChild(screen);
+        window.dispatchEvent(new CustomEvent("winespos-shutdown-request"));
+        window.close();
+      });
+    });
+  });
 
   /* ---------- start-up ---------- */
   var quickResults = [], quickOffset = 0, quickHasMore = false, quickVersion = 0, quickTimer = null;
   function paintQuickProducts() {
     $("quick-products").innerHTML = quickResults.map(function (p) {
-      return '<button type="button" class="quick-product" data-quick-product="' + esc(p.product_id) + '">' +
+      return '<button type="button" class="quick-product" data-quick-product="' + esc(p.product_id) + '" data-name="' + esc(p.name) + '" data-stock="' + esc(p.stock) + '">' +
         pic(p, "") + '<span class="qp-name">' + esc(p.name) + '</span><span class="qp-meta"><span>' +
         esc(p.brand || p.sku) + '</span><span class="qp-price">KES ' + fmt(p.unit_price) + '</span></span>' +
-        '<span class="qp-meta"><span>Code ' + esc(p.code || p.sku) + '</span><span>Stock ' + esc(p.stock) + '</span></span></button>';
+        '<span class="qp-meta"><span>Code ' + esc(p.code || p.sku) + '</span><span class="qp-stock">Stock ' + esc(p.stock) + '</span></span></button>';
     }).join("");
     $("quick-more").hidden = !quickHasMore;
+    syncShelf(S.cart);
   }
   function queryQuick(reset, done) {
     var raw = $("quick-search").value.trim(), match = raw.match(/^(\d{1,4})\s*[*x]\s*(.*)$/i);
@@ -1382,7 +1747,9 @@
         $("quick-search").value = "";
         queryQuick(true);
         addCode(raw);
+        S.flyFrom = origin($("quick-products").querySelector('[data-quick-product="' + exact.product_id + '"]') || $("quick-search"));
       } else if (results.length === 1) {
+        S.flyFrom = origin($("quick-products").firstElementChild || $("quick-search"));
         addProduct(results[0], quantity);
       } else {
         $("quick-msg").textContent = "Choose a product below, or enter its full barcode.";
@@ -1394,6 +1761,7 @@
     if (!button) return;
     var p = quickResults.filter(function (item) { return String(item.product_id) === button.getAttribute("data-quick-product"); })[0];
     if (p) {
+      S.flyFrom = origin(button);
       addProduct(p, 1);
       $("quick-search").value = "";
       queryQuick(true);
@@ -1431,10 +1799,16 @@
     $("hints").innerHTML = ["search", "quantity", "discount", "hold", "retrieve", "payment", "complete", "print", "shift", "approval", "customer", "help"].map(function (a) {
       return "<div><kbd>" + esc(r.shortcuts[a]) + "</kbd> " + esc(r.actions[a]) + "</div>";
     }).join("");
+    Array.prototype.forEach.call(document.querySelectorAll("[data-k]"), function (el) {
+      var k = r.shortcuts[el.getAttribute("data-k")]; if (k) el.textContent = k; else el.hidden = true;
+    });
+    updateHeld();
     refresh().then(function () { focusScan(); });
   });
 })();
 </script>
+
+<!-- Camera scanner hookup (unchanged) -->
 <script>
 (function(){
   if (!window.CamScan || !navigator.mediaDevices) return;
@@ -1442,6 +1816,69 @@
   if (b && i) { b.hidden=false; CamScan.attach(i,b); }
   var quickButton=document.getElementById("quick-cam-btn"), quickInput=document.getElementById("quick-search");
   if (quickButton && quickInput) { quickButton.hidden=false; CamScan.attach(quickInput,quickButton); }
+})();
+</script>
+
+<script>
+/* Sliding sidebar */
+(function () {
+  var sb = document.getElementById("pos-sidebar"), bd = document.getElementById("sidebar-backdrop"),
+      openBtn = document.getElementById("menu-open"), closeBtn = document.getElementById("menu-close");
+  if (!sb || !bd || !openBtn) return;
+
+  function isOpen() { return sb.classList.contains("open"); }
+  function focusSale() {
+    var el = document.getElementById(document.body.classList.contains("quick-mode") ? "quick-search" : "scan");
+    if (el) el.focus();
+  }
+  function openMenu() {
+    sb.classList.add("open"); bd.classList.add("open");
+    document.body.classList.add("sidebar-open");
+    openBtn.setAttribute("aria-expanded", "true");
+    if (closeBtn) closeBtn.focus();
+  }
+  function closeMenu(restoreFocus) {
+    sb.classList.remove("open"); bd.classList.remove("open");
+    document.body.classList.remove("sidebar-open");
+    openBtn.setAttribute("aria-expanded", "false");
+    if (restoreFocus !== false) focusSale();
+  }
+
+  openBtn.setAttribute("aria-expanded", "false");
+  openBtn.addEventListener("click", function () { isOpen() ? closeMenu() : openMenu(); });
+  if (closeBtn) closeBtn.addEventListener("click", function () { closeMenu(); });
+  bd.addEventListener("click", function () { closeMenu(); });
+
+  /* Escape closes the sidebar first (before the POS handler clears the scan box) */
+  window.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && isOpen()) { e.preventDefault(); e.stopImmediatePropagation(); closeMenu(); }
+  }, true);
+
+  sb.addEventListener("click", function (e) {
+    var item = e.target.closest(".sidebar-item");
+    if (!item) return;
+    var action = item.getAttribute("data-act");
+    if (action) {
+      closeMenu(false);
+      setTimeout(function () { if (window.posRun) window.posRun(action); }, 60);
+    } else if (item.id === "sidebar-theme") {
+      var t = document.querySelector("[data-theme-toggle]");
+      if (t) t.click();
+    } else if (item.id === "menu-sales") {
+      closeMenu();
+    }
+  });
+
+  /* If Django has no user.username for this till session, show the cashier name the POS loads */
+  var nameEl = sb.querySelector(".sidebar-user-info strong"),
+      avatar = sb.querySelector(".sidebar-avatar"),
+      cashier = document.getElementById("cashier");
+  function syncUser() {
+    var n = cashier ? (cashier.textContent || "").trim() : "";
+    if (!n || n === "-" || !nameEl || nameEl.textContent.trim()) return;
+    nameEl.textContent = n; avatar.textContent = n.charAt(0).toUpperCase();
+  }
+  if (cashier) { new MutationObserver(syncUser).observe(cashier, { childList: true, characterData: true, subtree: true }); syncUser(); }
 })();
 </script>
 </body>

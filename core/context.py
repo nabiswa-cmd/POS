@@ -26,6 +26,7 @@ ICONS = {
     "bell": "M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0",
     "menu": "M4 6h16M4 12h16M4 18h16",
     "bag": "M5 7h14l-1 13H6L5 7zM9 7a3 3 0 0 1 6 0",
+    "intelligence": "M12 2.5 14.3 9l6.5 3-6.5 2.3L12 21l-2.3-6.7L3 12l6.7-3L12 2.5zM19 2l.7 2.3L22 5l-2.3.7L19 8l-.7-2.3L16 5l2.3-.7L19 2z",
 }
 
 REPORT_PATHS = ("/manage/sales-report/", "/manage/charts/", "/manage/reports/")
@@ -42,6 +43,7 @@ NAV = [
     ("Sales", "Refunds", "/manage/refunds/", "undo", ("shifts.view_all", "approve.refund"), ()),
     ("Sales", "Reconciliation", "/manage/reconciliation/", "check", ("shifts.view_all", "payments.reconcile"), ()),
     ("Reports", "Reports", "/manage/sales-report/", "reports", ("reports.sales.view", "reports.financial.view"), REPORT_PATHS),
+    ("Reports", "K8 Intelligence", "/intelligence/", "intelligence", ("reports.sales.view", "reports.financial.view", "stock.view", "audit.view"), ()),
     ("Money", "Expenses", "/manage/expenses/", "wallet", ("expenses.manage",), ()),
     ("Setup", "Suppliers", "/manage/suppliers/", "people", ("suppliers.manage",), ()),
     ("Setup", "Categories & brands", "/manage/lists/", "list", ("products.manage",), ()),

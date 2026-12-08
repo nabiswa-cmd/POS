@@ -53,7 +53,7 @@ def _issue_cost(product, quantity, method):
 
 @transaction.atomic
 def post_movement(*, product_id, movement_type, quantity, user, reference="", reason="", unit_cost=None,
-                  approved_by=None, allow_negative=False):
+                  approved_by=None, allow_negative=False, expiry_date=None):
     """Change one product's stock and record why. Returns the StockMovement.
 
     quantity is signed base units. Stock may not go below zero unless allow_negative is set
@@ -87,7 +87,7 @@ def post_movement(*, product_id, movement_type, quantity, user, reference="", re
         offset_units = min(quantity, max(-previous_balance, 0))
         available_units = quantity - offset_units
         StockLot.objects.create(product=product, movement=movement, received_qty=quantity,
-                                remaining_qty=available_units, unit_cost=cost)
+                                remaining_qty=available_units, unit_cost=cost, expiry_date=expiry_date)
         if movement_type in mr.COSTED_IN and available_units:
             product.avg_cost = costing.weighted_average(max(previous_balance, 0), product.avg_cost,
                                                         available_units, cost)
@@ -681,7 +681,8 @@ def new_receiving(user, **fields):
     return Receiving.objects.create(number=number, created_by=user, **fields)
 
 
-def add_receiving_item(receiving, user, *, product, packaging, qty_good, qty_damaged, qty_missing, cost_per_pack):
+def add_receiving_item(receiving, user, *, product, packaging, qty_good, qty_damaged, qty_missing, cost_per_pack,
+                       expiry_date=None):
     if not user.can("stock.receive"):
         raise StockError("You are not allowed to receive stock.")
     receiving.refresh_from_db(fields=["status"])     # another screen may have submitted it meanwhile
@@ -696,7 +697,7 @@ def add_receiving_item(receiving, user, *, product, packaging, qty_good, qty_dam
         cost_per_pack = costing.q2(product.buying_cost * pack_size)
     return ReceivingItem.objects.create(
         receiving=receiving, product=product, packaging=packaging, pack_size=pack_size, qty_good=qty_good,
-        qty_damaged=qty_damaged, qty_missing=qty_missing, cost_per_pack=cost_per_pack)
+        qty_damaged=qty_damaged, qty_missing=qty_missing, cost_per_pack=cost_per_pack, expiry_date=expiry_date)
 
 
 def remove_receiving_item(receiving, item, user):
@@ -715,7 +716,8 @@ def _post(receiving, poster):
             unit_cost = costing.unit_cost_from_pack(item.cost_per_pack, item.pack_size)
             post_movement(product_id=item.product_id, movement_type=mr.RECEIVE, quantity=item.good_units,
                           user=receiving.created_by, approved_by=poster if poster.pk != receiving.created_by_id else None,
-                          reference=receiving.number, unit_cost=unit_cost, reason=receiving.delivery_note or "")
+                          reference=receiving.number, unit_cost=unit_cost, reason=receiving.delivery_note or "",
+                          expiry_date=item.expiry_date)
             Product.objects.filter(
                 pk=item.product_id, active=False, description__startswith="Imported from ", buying_cost=0,
             ).update(buying_cost=unit_cost)
