@@ -80,6 +80,9 @@ class SellPageTests(ScreenCase):
             self.assertIn(marker, html)
         self.assertIn("function queryQuick(reset, done)", html)
         self.assertIn('"/api/catalog/search/?q="', html)
+        self.assertIn('class="su-options"', html)
+        self.assertIn('data-su-unit=', html)
+        self.assertIn("/static/core/unit-glass.svg", html)
         self.assertIn('role="tabpanel" aria-labelledby="quick-tab"', html)
         self.assertIn('if (e.key === "Tab" && !e.shiftKey && !topDialog())', html)
 

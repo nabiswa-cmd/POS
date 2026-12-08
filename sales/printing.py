@@ -4,16 +4,18 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from core.models import ReceiptSettings
+
 from .models import ReceiptPrintJob
 
 
-def claim_receipt_print_job():
+def claim_receipt_print_job(*, target=ReceiptPrintJob.SERVER):
     with transaction.atomic():
         ReceiptPrintJob.objects.filter(
             status=ReceiptPrintJob.PRINTING, updated_at__lt=timezone.now() - timedelta(minutes=5)
         ).update(status=ReceiptPrintJob.QUEUED, error="Recovered after the printer worker stopped.")
         job = (ReceiptPrintJob.objects.select_for_update()
-               .filter(status=ReceiptPrintJob.QUEUED).order_by("created_at", "id").first())
+               .filter(status=ReceiptPrintJob.QUEUED, target=target).order_by("created_at", "id").first())
         if job is None:
             return None
         job.status = ReceiptPrintJob.PRINTING
@@ -87,16 +89,22 @@ def print_receipt_payload(payload, printer_name):
         painter.end()
 
 
-def finish_receipt_print_job(job_id, *, error=""):
+def finish_receipt_print_job(job_id, *, error="", target=None):
     from django.utils import timezone
 
     status = ReceiptPrintJob.FAILED if error else ReceiptPrintJob.PRINTED
-    ReceiptPrintJob.objects.filter(pk=job_id, status=ReceiptPrintJob.PRINTING).update(
-        status=status, error=error[:1000], printed_at=None if error else timezone.now())
+    query = ReceiptPrintJob.objects.filter(pk=job_id, status=ReceiptPrintJob.PRINTING)
+    if target is not None:
+        query = query.filter(target=target)
+    return query.update(status=status, error=error[:1000], printed_at=None if error else timezone.now())
 
 
 def configured_printer():
-    from core.models import ReceiptSettings
-
     configured = (ReceiptSettings.objects.filter(pk=1).values_list("printer_name", flat=True).first() or "").strip()
     return configured or os.environ.get("WINESPOS_RECEIPT_PRINTER", "").strip()
+
+
+def receipt_agent_enabled():
+    from core import receipt_agent
+
+    return receipt_agent.enabled()

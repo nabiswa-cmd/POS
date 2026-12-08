@@ -584,12 +584,15 @@ class ReceiptPrintJob(models.Model):
     STATUS = [(QUEUED, "Queued"), (PRINTING, "Printing"), (PRINTED, "Printed"), (FAILED, "Failed")]
     ORIGINAL, DUPLICATE = "ORIGINAL", "DUPLICATE"
     KIND = [(ORIGINAL, "Original"), (DUPLICATE, "Duplicate")]
+    SERVER, LOCAL_AGENT = "SERVER", "LOCAL_AGENT"
+    TARGET = [(SERVER, "Server printer"), (LOCAL_AGENT, "Till printer agent")]
 
     sale = models.ForeignKey(Sale, on_delete=models.PROTECT, related_name="receipt_print_jobs")
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
                                       related_name="receipt_print_jobs")
     kind = models.CharField(max_length=9, choices=KIND)
     payload = models.JSONField()
+    target = models.CharField(max_length=12, choices=TARGET, default=SERVER, db_index=True)
     status = models.CharField(max_length=8, choices=STATUS, default=QUEUED, db_index=True)
     attempts = models.PositiveSmallIntegerField(default=0)
     error = models.TextField(blank=True)

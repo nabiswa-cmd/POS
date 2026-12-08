@@ -61,6 +61,15 @@
   .dlg .note{color:var(--muted);font-size:13px;margin:0 0 8px}
   .dlg .err{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}
   .dlg .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+  .su-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:10px 0 14px}
+  .su-card{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;padding:8px;text-align:left;text-transform:none;
+    letter-spacing:0;color:var(--text);background:var(--glass);border:1px solid var(--line-strong)}
+  .su-card:hover,.su-card:focus-visible{background:var(--glass-hi);border-color:var(--focus-ring)}
+  .su-card[aria-pressed="true"]{background:var(--nav-on);border-color:var(--focus-ring);box-shadow:inset 0 0 0 1px var(--focus-ring)}
+  .su-card img{width:100%;height:76px;object-fit:contain;background:#fff;border:1px solid var(--line)}
+  .su-card .su-name{font-weight:600;line-height:1.2}
+  .su-card .su-detail{font-size:12px;color:var(--muted)}
+  .su-card .su-price{font-weight:700;color:var(--accent)}
   table.rl{width:100%;border-collapse:collapse;margin:8px 0} table.rl th,table.rl td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
   .opts{list-style:none;margin:0;padding:0;border:1px solid var(--line)}
   .opts li{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}
@@ -559,29 +568,53 @@
       if (!r.ok) { say(r.error || "Could not load selling units.", "err"); return; }
       var units = r.units || [];
       if (!units.length) { addBaseProduct(p, qty, code); return; }
-      var choices = '<option value="base">' + esc(p.base_unit || "Unit") + ' · KSh ' + esc(fmt(p.unit_price)) + '</option>';
+      var baseName = p.base_unit && p.base_unit.toLowerCase() === "bottle" ? "Full bottle" : "Full " + (p.base_unit || "unit");
+      var choices = '<button type="button" class="su-card" data-su-unit="base" aria-pressed="true">' +
+        pic(p, "su-image") + '<span class="su-name">' + esc(baseName) + '</span><span class="su-detail">' +
+        esc(p.base_unit || "Unit") + '</span><span class="su-price">KES ' + fmt(p.unit_price) + '</span></button>';
       units.forEach(function (u) {
-        choices += '<option value="' + esc(u.id) + '">' + esc(u.name) + ' · ' + esc(fmt(u.volume_ml)) +
-          ' ml · KSh ' + esc(fmt(u.price)) + '</option>';
+        choices += '<button type="button" class="su-card" data-su-unit="' + esc(u.id) + '" aria-pressed="false">' +
+          '<img class="su-image" src="/static/core/unit-glass.svg?v=20261208" alt="" loading="lazy">' +
+          '<span class="su-name">' + esc(u.name) + '</span><span class="su-detail">' + esc(fmt(u.volume_ml)) +
+          ' ml</span><span class="su-price">KES ' + fmt(u.price) + '</span></button>';
       });
       var d = openDialog('<h2>' + esc(p.name) + '</h2><p class="note">Choose the selling unit and quantity.</p>' +
-        '<label for="su-unit">Selling unit</label><select id="su-unit" data-first>' + choices + '</select>' +
+        '<div class="su-options" role="group" aria-label="Selling unit">' + choices + '</div>' +
         '<label for="su-qty">Quantity</label><input id="su-qty" type="number" min="1" step="1" value="' + esc(qty || 1) + '">' +
         '<div class="err" id="su-err"></div><div class="btns"><button class="ghost" id="su-cancel" type="button">Cancel (Esc)</button>' +
         '<button id="su-add" type="button">Add to cart (Enter)</button></div>');
+      var selectedUnit = "base";
+      Array.prototype.forEach.call(d.root.querySelectorAll("[data-su-unit]"), function (card) {
+        card.addEventListener("click", function () {
+          selectedUnit = card.getAttribute("data-su-unit");
+          Array.prototype.forEach.call(d.root.querySelectorAll("[data-su-unit]"), function (option) {
+            option.setAttribute("aria-pressed", option === card ? "true" : "false");
+          });
+        });
+      });
       var go = function () {
         var q = $("su-qty").value.trim();
         if (!/^\d{1,4}$/.test(q) || parseInt(q, 10) < 1) { $("su-err").textContent = "Enter a whole number from 1 to 9999."; return; }
-        var selected = $("su-unit").value;
         closeDialog(d);
-        if (selected === "base") { addBaseProduct(p, parseInt(q, 10), code); }
+        if (selectedUnit === "base") { addBaseProduct(p, parseInt(q, 10), code); }
         else {
-          act("/api/sales/cart/add/", { selling_unit_id: parseInt(selected, 10), quantity: parseInt(q, 10) })
+          act("/api/sales/cart/add/", { selling_unit_id: parseInt(selectedUnit, 10), quantity: parseInt(q, 10) })
             .then(addedMessage);
         }
       };
       $("su-add").onclick = go; $("su-cancel").onclick = function () { closeDialog(d); };
-      d.onKey = function (e) { if (e.key === "Enter") { e.preventDefault(); go(); return true; } return false; };
+      d.onKey = function (e) {
+        if (e.key !== "Enter") return false;
+        if (e.target && e.target.matches("[data-su-unit]")) {
+          selectedUnit = e.target.getAttribute("data-su-unit");
+          Array.prototype.forEach.call(d.root.querySelectorAll("[data-su-unit]"), function (option) {
+            option.setAttribute("aria-pressed", option === e.target ? "true" : "false");
+          });
+        }
+        e.preventDefault();
+        go();
+        return true;
+      };
     });
   }
   function addProduct(p, qty) {
@@ -1035,12 +1068,12 @@
         api("GET", "/api/sales/receipt/jobs/" + r.print_job_id + "/").then(function (job) {
           if (!job.ok) { say(job.error || "Could not check the server printer.", "err"); return; }
           if (job.status === "PRINTED") { say(done, "ok"); return; }
-          if (job.status === "FAILED") { say("Server printer failed: " + (job.error || "Ask the manager to check the printer."), "err"); return; }
-          if (++checks >= 20) { say("Receipt is queued for the server printer. It is still processing.", "ok"); return; }
+          if (job.status === "FAILED") { say("Shared printer failed: " + (job.error || "Ask the manager to check the printer."), "err"); return; }
+          if (++checks >= 20) { say("Receipt is queued for the shared printer. It is still processing.", "ok"); return; }
           setTimeout(checkJob, 1000);
         });
       }
-      say("Receipt queued for the server printer...", "ok");
+      say("Receipt queued for the shared printer...", "ok");
       checkJob();
       return;
     }
@@ -1058,7 +1091,7 @@
     var call = dup ? api("POST", "/api/sales/receipt/" + id + "/reprint/", {}) : api("GET", "/api/sales/receipt/" + id + "/");
     call.then(function (r) {
       if (!r.ok) { say(r.error || "Could not print.", "err"); return; }
-      var destination = r.print_job_id ? "the server printer" : "the printer";
+      var destination = r.print_job_id ? "the shared printer" : "the local printer";
       printLines(r, dup ? "Duplicate receipt sent to " + destination + "." : "Receipt sent to " + destination + ".");
     });
   }

@@ -1,4 +1,7 @@
 from decimal import Decimal as D
+from unittest.mock import patch
+
+from django.db import IntegrityError
 
 from accounts import services as auth_services
 from catalog import services as catalog_services
@@ -49,6 +52,11 @@ class CartTests(SalesCase):
         sale.refresh_from_db()
         self.assertEqual((line.quantity, line.line_total, sale.total), (2, D("7000.00"), D("7000.00")))
         self.assertEqual(SaleItem.objects.count(), 1)
+
+    def test_unrelated_integrity_error_during_cart_creation_is_preserved(self):
+        with patch("sales.services.Sale.objects.create", side_effect=IntegrityError("legacy column required")):
+            with self.assertRaisesMessage(IntegrityError, "legacy column required"):
+                self.scan()
 
     def test_unknown_code_is_refused(self):
         with self.assertRaises(services.SaleError):

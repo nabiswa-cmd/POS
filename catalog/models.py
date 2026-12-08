@@ -135,7 +135,9 @@ class Product(models.Model):
     def image_url(self):
         """Where the till can show this product's picture, or "" when it has none (the till then shows the logo)."""
         try:
-            return self.image.url if self.image else ""
+            if not self.image or not self.image.storage.exists(self.image.name):
+                return ""
+            return self.image.url
         except ValueError:
             return ""
     active = models.BooleanField(default=True)

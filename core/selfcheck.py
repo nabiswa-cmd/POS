@@ -101,8 +101,14 @@ def run_checks():
             add(WARN, "eTIMS is in SANDBOX mode: receipts are not real tax invoices.")
     from core.models import ReceiptSettings
 
-    printer = (ReceiptSettings.objects.filter(pk=1).values_list("printer_name", flat=True).first() or "").strip()
+    printer_settings = ReceiptSettings.objects.filter(pk=1).first()
+    printer = printer_settings.printer_name.strip() if printer_settings else ""
     printer = printer or os.environ.get("WINESPOS_RECEIPT_PRINTER", "").strip()
-    add(OK, f"Receipts print silently to '{printer}'." if printer else
-        "Receipts use the Windows print dialog (set the printer in Receipt settings for silent printing).")
+    agent_enabled = bool(printer_settings and printer_settings.printer_agent_token_hash)
+    if agent_enabled:
+        add(OK, "Receipts use the VPS printer agent.")
+    elif printer:
+        add(OK, f"Receipts print silently to '{printer}'.")
+    else:
+        add(OK, "Receipts use the Windows print dialog (set the printer in Receipt settings for silent printing).")
     return out

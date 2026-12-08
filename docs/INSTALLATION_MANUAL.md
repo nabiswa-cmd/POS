@@ -454,9 +454,18 @@ Build the installer as described in `WINDOWS_INSTALL.md`. *(Windows parts were n
 
 ## B3. Printers
 
-On a VPS setup the VPS creates the receipt, but the **browser or POS app on each till opens the local print dialog/preview**. The printer is the one installed on that till PC; it is not connected to or shared with the VPS. On each till PC, install the receipt printer driver and set it as the **default printer**. Set the paper to its roll width (80 mm or 58 mm) and margins to 0.
+For ordinary VPS printing, each **browser or POS app opens the local print dialog/preview**. It prints to a printer available to that device; the VPS cannot see a USB/Bluetooth printer attached to a till. Install the printer driver on each computer that will print and set its paper to the roll width (80 mm or 58 mm) with 0 margins.
 
-For this local-per-till setup, leave **Manager > Receipt settings > Printer name** blank and do not set `WINESPOS_RECEIPT_PRINTER` on the VPS. A printer name there requests server-side printing, which is for a Windows shop-server PC with the printer installed on that server; it does not route a print job to a till over the internet.
+To share one printer attached to one Windows till among all VPS-connected tills and phones, configure that till as the **shared receipt printer host**:
+
+1. On the VPS, apply migrations, then run `python manage.py receipt_agent_token`. Copy the token it prints; it is shown only once.
+2. Run the current Windows installer on the chosen till PC. Choose **Till PC**, enter the VPS `https://` address, then paste the token and the exact installed Windows printer name on the optional shared-printer page.
+3. Keep that PC on and connected to the internet. Its protected **WinesPOS Printer Agent** task collects queued receipts over HTTPS and prints locally. Other devices send receipts to it without needing their own printer. If the host is off or disconnected, jobs wait until it reconnects. Agent activity is recorded in `C:\ProgramData\WinesPOS\config\receipt-printer-agent.log`.
+4. Leave **Manager > Receipt settings > Printer name** blank on the VPS. That field is only for a printer attached to a Windows PC running the POS server. Do not set `WINESPOS_RECEIPT_PRINTER` on the VPS.
+
+The agent runs as Windows SYSTEM, so install the printer driver for all users. USB or network-connected printers are the safest choice; a Bluetooth printer paired only to one user's Windows profile may not be visible to the agent. To revoke the host token, run `python manage.py receipt_agent_token --revoke` on the VPS.
+
+Without a shared printer host, leave the VPS printer name blank and use each device's local print dialog. A phone can print directly only to a printer supported by its own operating system (for example, a compatible Wi-Fi or paired Bluetooth printer); a printer plugged into another computer is not automatically visible to it.
 
 Sticker/shelf labels from **Manager > Labels** are also printed from the local browser/POS-app preview to a printer installed on that computer. Choose the label size matching the actual roll or A4 sheet, then print a test page at 100% scale with no added margins before printing a batch.
 

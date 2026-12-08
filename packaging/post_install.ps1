@@ -24,6 +24,9 @@ $EnvFile = Join-Path $Cfg "winespos.env"
 $ClientEnvFile = Join-Path $Cfg "winespos-client.env"
 $env:WINESPOS_ENV_FILE = $EnvFile
 $PgAdminFile = Join-Path $Cfg "postgres-admin.txt"
+$PrinterAgentConfig = Join-Path $Cfg "receipt-printer-agent.json"
+$PrinterAgentToken = ""
+$PrinterName = ""
 
 function Step($text) { Write-Host "`n== $text" }
 function Run($exe, [string[]]$arguments) {
@@ -77,9 +80,14 @@ try {
     $managerPw = ""; $pgAdminPw = ""; $syncToken = ""
     if ($SecretsFile -and (Test-Path $SecretsFile)) {
         $lines = Get-Content $SecretsFile
-        if ($lines.Count -ge 1) { $managerPw = $lines[0] }
-        if ($lines.Count -ge 2) { $pgAdminPw = $lines[1] }
-        if ($lines.Count -ge 3) { $syncToken = $lines[2].Trim() }
+        if ($Role -eq "till") {
+            if ($lines.Count -ge 1) { $PrinterAgentToken = $lines[0].Trim() }
+            if ($lines.Count -ge 2) { $PrinterName = $lines[1].Trim() }
+        } else {
+            if ($lines.Count -ge 1) { $managerPw = $lines[0] }
+            if ($lines.Count -ge 2) { $pgAdminPw = $lines[1] }
+            if ($lines.Count -ge 3) { $syncToken = $lines[2].Trim() }
+        }
         Remove-Item $SecretsFile -Force
     }
 
@@ -88,6 +96,25 @@ try {
         Run $Admin @("configure", "--role", "till", "--server-url", $ServerUrl)
         Lock-File $EnvFile $true          # holds only the server address, so cashiers may read it
         Lock-File $ClientEnvFile $true
+        Stop-ScheduledTask -TaskName "WinesPOS Printer Agent" -ErrorAction SilentlyContinue
+        Unregister-ScheduledTask -TaskName "WinesPOS Printer Agent" -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path $PrinterAgentConfig) { Remove-Item $PrinterAgentConfig -Force }
+        if ($PrinterAgentToken) {
+            if (-not $PrinterName) { throw "A receipt printer name is required when the printer-agent token is supplied." }
+            if ($ServerUrl -notmatch '^https://') { throw "The receipt printer agent requires the VPS https:// address." }
+            $agentConfig = @{ server_url = $ServerUrl.TrimEnd("/"); token = $PrinterAgentToken; printer_name = $PrinterName }
+            New-Item -ItemType File -Path $PrinterAgentConfig -Force | Out-Null
+            Lock-File $PrinterAgentConfig $false
+            $agentConfig | ConvertTo-Json -Compress | Set-Content -Path $PrinterAgentConfig -Encoding UTF8
+            $agentAccount = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+            $agentAction = New-ScheduledTaskAction -Execute $Admin `
+                -Argument "manage print_receipts --remote-config `"$PrinterAgentConfig`" --loop" -WorkingDirectory $AppDir
+            $agentSettings = New-ScheduledTaskSettingsSet -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) `
+                -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+            Register-ScheduledTask -TaskName "WinesPOS Printer Agent" -Action $agentAction `
+                -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $agentAccount -Settings $agentSettings -Force | Out-Null
+            Start-ScheduledTask -TaskName "WinesPOS Printer Agent"
+        }
         try { Invoke-WebRequest "$ServerUrl/health/" -UseBasicParsing -TimeoutSec 8 | Out-Null; Write-Host "The server answered." }
         catch { Write-Warning "The server at $ServerUrl did not answer yet. Check it is on and the address is right." }
         Stop-Transcript | Out-Null

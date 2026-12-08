@@ -229,12 +229,14 @@ def _receipt_response(sale, duplicate, requested_by):
     qr = (data.get("etims") or {}).get("qr_text") or ""
     qr_svg = barcodes.qr_svg(qr) if qr else ""
     response = {"ok": True, "receipt": data, "lines": lines, "paper_mm": data["paper_mm"], "qr_svg": qr_svg}
-    if printing.configured_printer():
+    target = ReceiptPrintJob.LOCAL_AGENT if printing.receipt_agent_enabled() else ReceiptPrintJob.SERVER
+    if target == ReceiptPrintJob.LOCAL_AGENT or printing.configured_printer():
         job = ReceiptPrintJob.objects.create(
             sale=sale,
             requested_by=requested_by,
             kind=ReceiptPrintJob.DUPLICATE if duplicate else ReceiptPrintJob.ORIGINAL,
             payload={"lines": lines, "paper_mm": data["paper_mm"], "qr_svg": qr_svg},
+            target=target,
         )
         response.update(print_job_id=job.pk, print_status=job.status)
     return JsonResponse(response)

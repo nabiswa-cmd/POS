@@ -122,7 +122,9 @@ def _locked_sale(user, shift, *, create=False):
             with transaction.atomic():
                 sale = Sale.objects.create(till=shift.till, shift=shift, cashier=user, authorized_by=shift.authorized_by)
         except IntegrityError:
-            sale = Sale.objects.get(shift=shift, status=Sale.OPEN)
+            sale = Sale.objects.filter(shift=shift, status=Sale.OPEN).first()
+            if sale is None:
+                raise
     try:
         return Sale.objects.select_for_update().get(pk=sale.pk, status=Sale.OPEN, cashier=user)
     except Sale.DoesNotExist:

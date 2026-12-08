@@ -66,6 +66,14 @@ if ($serverPc) {
     $ok = $false
     try { $ok = (Invoke-WebRequest "$url/health/" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch {}
     Check "Till can reach the server at $url" $ok
+    $agentConfig = Join-Path $env:ProgramData "WinesPOS\config\receipt-printer-agent.json"
+    if (Test-Path $agentConfig) {
+        $agentTask = Get-ScheduledTask -TaskName "WinesPOS Printer Agent" -ErrorAction SilentlyContinue
+        $agentAcl = (& icacls $agentConfig 2>&1) -join " "
+        $agentAclCode = $LASTEXITCODE
+        Check "Receipt printer agent task exists" ([bool]$agentTask)
+        Check "Receipt printer agent token is private" (($agentAclCode -eq 0) -and ($agentAcl -notmatch "Users:|Everyone:|Authenticated Users:")) $agentAcl
+    }
 }
 if ($failed) { Write-Host "`n$failed check(s) FAILED." -ForegroundColor Red; exit 1 }
 Write-Host "`nAll checks passed."

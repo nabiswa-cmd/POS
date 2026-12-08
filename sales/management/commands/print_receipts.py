@@ -1,21 +1,31 @@
+import json
+import logging
+from logging.handlers import RotatingFileHandler
 import time
+from pathlib import Path
+from urllib.parse import urlparse
 
 from django.core.management.base import BaseCommand, CommandError
 
 from sales import printing
 from sales.models import ReceiptPrintJob
+from sales.receipt_agent_client import ReceiptAgentError, claim, finish
 
 
 class Command(BaseCommand):
-    help = "Print queued receipts on the server computer's configured receipt printer."
+    help = "Print queued receipts on the configured Windows printer or a remote VPS queue."
 
     def add_arguments(self, parser):
         parser.add_argument("--loop", action="store_true", help="Keep checking for new receipts.")
         parser.add_argument("--interval", type=float, default=2, help="Seconds between checks when looping.")
+        parser.add_argument("--remote-config", help="JSON configuration for a VPS-connected local printer agent.")
 
     def handle(self, *args, **options):
         if options["interval"] <= 0:
             raise CommandError("--interval must be greater than zero.")
+        if options["remote_config"]:
+            self.handle_remote(options["remote_config"], options["loop"], options["interval"])
+            return
 
         from PySide6.QtWidgets import QApplication
 
@@ -44,3 +54,84 @@ class Command(BaseCommand):
 
             if not options["loop"]:
                 return
+
+    def handle_remote(self, config_path, loop, interval):
+        config = self.read_remote_config(config_path)
+        logger = logging.getLogger(f"winespos.receipt-agent.{id(self)}")
+        logger.setLevel(logging.INFO)
+        handler = RotatingFileHandler(
+            Path(config_path).with_name("receipt-printer-agent.log"),
+            maxBytes=2 * 1024 * 1024,
+            backupCount=2,
+            encoding="utf-8",
+        )
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        logger.addHandler(handler)
+        from PySide6.QtWidgets import QApplication
+
+        app = QApplication.instance() or QApplication(["WinesPOS local receipt agent"])
+        logger.info("Receipt agent started for %s", config["server_url"])
+        while True:
+            try:
+                job = claim(config["server_url"], config["token"])
+            except ReceiptAgentError as exc:
+                logger.error("%s", exc)
+                self.stderr.write(self.style.ERROR(str(exc)))
+                if not loop:
+                    raise CommandError(str(exc)) from exc
+                time.sleep(interval)
+                continue
+
+            if job is None:
+                if not loop:
+                    return
+                time.sleep(interval)
+                continue
+
+            error = ""
+            try:
+                printing.print_receipt_payload(job["payload"], config["printer_name"])
+            except (OSError, RuntimeError, ValueError) as exc:
+                error = str(exc) or exc.__class__.__name__
+            try:
+                finish(config["server_url"], config["token"], job["id"], error)
+            except ReceiptAgentError as exc:
+                message = f"Receipt job {job['id']} result was not saved; check the printer before retrying: {exc}"
+                logger.error("%s", message)
+                self.stderr.write(self.style.ERROR(message))
+            else:
+                if error:
+                    logger.error("Receipt job %s failed: %s", job["id"], error)
+                    self.stderr.write(self.style.ERROR(f"Receipt job {job['id']} failed: {error}"))
+                else:
+                    logger.info("Receipt job %s printed on '%s'.", job["id"], config["printer_name"])
+                    self.stdout.write(self.style.SUCCESS(
+                        f"Receipt job {job['id']} printed on '{config['printer_name']}'."))
+
+            if not loop:
+                handler.close()
+                logger.removeHandler(handler)
+                return
+
+    @staticmethod
+    def read_remote_config(config_path):
+        try:
+            with Path(config_path).open(encoding="utf-8-sig") as file:
+                config = json.load(file)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise CommandError(f"Cannot read printer-agent configuration: {exc}") from exc
+        if not isinstance(config, dict):
+            raise CommandError("Printer-agent configuration must be a JSON object.")
+
+        server_url = config.get("server_url")
+        token = config.get("token")
+        printer_name = config.get("printer_name")
+        parsed_url = urlparse(server_url) if isinstance(server_url, str) else None
+        if (parsed_url is None or parsed_url.scheme != "https" or not parsed_url.hostname or parsed_url.username
+                or parsed_url.password or parsed_url.query or parsed_url.fragment):
+            raise CommandError("Printer-agent server_url must be a valid https:// address without credentials or query.")
+        if not isinstance(token, str) or len(token) < 32 or token != token.strip():
+            raise CommandError("Printer-agent token is missing or invalid.")
+        if not isinstance(printer_name, str) or not printer_name.strip():
+            raise CommandError("Printer-agent printer_name is required.")
+        return {"server_url": server_url.rstrip("/"), "token": token, "printer_name": printer_name.strip()}

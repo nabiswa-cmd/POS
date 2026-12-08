@@ -22,10 +22,15 @@ class ProductPictureTests(SalesCase):
     def test_product_with_a_picture_sends_its_address_to_the_till(self):
         self.product.image.name = "products/jw-black.jpg"
         self.product.save()
-        sale, _line = self.scan()
-        item = views.cart_payload(sale)["items"][0]
-        self.assertEqual(item["image"], "/media/products/jw-black.jpg")
-        self.assertEqual(catalog_views._product_json(self.product)["image"], "/media/products/jw-black.jpg")
+        with patch.object(self.product.image.storage, "exists", return_value=True):
+            sale, _line = self.scan()
+            item = views.cart_payload(sale)["items"][0]
+            self.assertEqual(item["image"], "/media/products/jw-black.jpg")
+            self.assertEqual(catalog_views._product_json(self.product)["image"], "/media/products/jw-black.jpg")
+
+    def test_product_with_a_missing_picture_uses_the_logo_fallback(self):
+        self.product.image.name = "products/missing-image.jpg"
+        self.assertEqual(self.product.image_url, "")
 
     def test_scanned_cart_item_includes_shelf_and_remaining_stock(self):
         shelf = Shelf.objects.create(code="B7", name="Back wall")

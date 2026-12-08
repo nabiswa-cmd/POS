@@ -56,6 +56,7 @@ var
   ShopPage: TInputQueryWizardPage;
   AccountPage: TInputQueryWizardPage;
   TillPage: TInputQueryWizardPage;
+  PrinterPage: TInputQueryWizardPage;
   SyncPage: TInputQueryWizardPage;
 
 function IsServer: Boolean;
@@ -88,6 +89,11 @@ begin
   TillPage.Add('Server address:', False);
   TillPage.Values[0] := 'http://';
 
+  PrinterPage := CreateInputQueryPage(TillPage.ID, 'Shared receipt printer (optional)', 'Till PC',
+    'Only fill this in if this PC will host the shared USB/Bluetooth receipt printer for a VPS POS.');
+  PrinterPage.Add('One-time receipt-agent token from the VPS manager (leave blank for a normal till):', True);
+  PrinterPage.Add('Exact local Windows printer name (required with a token):', False);
+
   SyncPage := CreateInputQueryPage(AccountPage.ID, 'Online server (optional)', 'Server PC',
     'Leave both empty for a fresh shop. If filled, the online backup replaces the active local shop data after validation. ' +
     'A pre-restore backup is made and the previous database and media are retained.');
@@ -103,6 +109,8 @@ begin
   if PageID = SyncPage.ID then
     Result := not IsServer;
   if PageID = TillPage.ID then
+    Result := IsServer;
+  if PageID = PrinterPage.ID then
     Result := IsServer;
 end;
 
@@ -201,6 +209,27 @@ begin
       Result := False;
     end;
   end;
+  if CurPageID = PrinterPage.ID then
+  begin
+    if ((Trim(PrinterPage.Values[0]) = '') <> (Trim(PrinterPage.Values[1]) = '')) then
+    begin
+      MsgBox('Enter both the receipt-agent token and printer name, or leave both empty.', mbError, MB_OK);
+      Result := False;
+    end
+    else if Trim(PrinterPage.Values[0]) <> '' then
+    begin
+      if Pos('https://', Lowercase(Trim(TillPage.Values[0]))) <> 1 then
+      begin
+        MsgBox('The receipt-agent host requires the VPS https:// address.', mbError, MB_OK);
+        Result := False;
+      end
+      else if Length(Trim(PrinterPage.Values[0])) < 32 then
+      begin
+        MsgBox('The receipt-agent token is too short. Generate a new token on the VPS.', mbError, MB_OK);
+        Result := False;
+      end;
+    end;
+  end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -225,7 +254,10 @@ begin
       Args := Args + ' -SyncUrl "' + Trim(SyncPage.Values[0]) + '"';
   end
   else
-    Args := Args + ' -Role till -ServerUrl "' + Trim(TillPage.Values[0]) + '"';
+  begin
+    SaveStringToFile(SecretsPath, Trim(PrinterPage.Values[0]) + #13#10 + Trim(PrinterPage.Values[1]) + #13#10, False);
+    Args := Args + ' -Role till -ServerUrl "' + Trim(TillPage.Values[0]) + '" -SecretsFile "' + SecretsPath + '"';
+  end;
   if (not Exec('powershell.exe', Args, '', SW_HIDE, ewWaitUntilTerminated, Code)) or (Code <> 0) then
   begin
     MsgBox('The program was copied, but this PC could not be set up.' + #13#10 +
