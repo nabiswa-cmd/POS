@@ -28,4 +28,20 @@ echo media/
 echo uploads/
 echo staticfiles/
 echo backups/
-) >> .gitignore
+) >> .gitignore.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.log
+.gradle/
+**/.gradle/
+venv/
+.venv/
+__pycache__/
+media/
+uploads/
+staticfiles/
+backups/
