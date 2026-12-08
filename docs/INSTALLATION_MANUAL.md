@@ -454,8 +454,11 @@ Build the installer as described in `WINDOWS_INSTALL.md`. *(Windows parts were n
 
 ## B3. Printers
 
-On a VPS setup each till prints receipts on **its own printer through the normal print window**. On each till PC: install the receipt printer, set it as the **default printer**, set the paper to its roll width
-(80 mm or 58 mm), margins 0. Silent printing from a server printer is only for the Windows shop-server setup. Shelf labels print from **Manager > Labels** to any printer.
+On a VPS setup the VPS creates the receipt, but the **browser or POS app on each till opens the local print dialog/preview**. The printer is the one installed on that till PC; it is not connected to or shared with the VPS. On each till PC, install the receipt printer driver and set it as the **default printer**. Set the paper to its roll width (80 mm or 58 mm) and margins to 0.
+
+For this local-per-till setup, leave **Manager > Receipt settings > Printer name** blank and do not set `WINESPOS_RECEIPT_PRINTER` on the VPS. A printer name there requests server-side printing, which is for a Windows shop-server PC with the printer installed on that server; it does not route a print job to a till over the internet.
+
+Sticker/shelf labels from **Manager > Labels** are also printed from the local browser/POS-app preview to a printer installed on that computer. Choose the label size matching the actual roll or A4 sheet, then print a test page at 100% scale with no added margins before printing a batch.
 
 ## B4. Barcode scanners
 

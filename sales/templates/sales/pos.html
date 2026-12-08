@@ -9,11 +9,11 @@
 <link rel="apple-touch-icon" href="{% static 'core/apple-touch-icon.png' %}">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#321516">
-<link rel="stylesheet" href="{% static 'core/theme.css' %}?v=20261204">
+<link rel="stylesheet" href="{% static 'core/theme.css' %}?v=20261207-3">
 <script src="{% static 'core/theme.js' %}"></script>
 <link rel="stylesheet" href="{% static 'core/posloader.css' %}?v=20261202">
 <script src="{% static 'core/posloader.js' %}?v=20261203"></script>
-<script src="{% static 'core/camscan.js' %}"></script>
+<script src="{% static 'core/camscan.js' %}?v=20261207-2"></script>
 <script src="{% static 'core/pwa.js' %}" defer></script>
 <script>PosLoader.watch({ overlayDelay: 900 });   /* little cap in clicked buttons; big cap if a keyboard action is slow */</script>
 <style>
@@ -26,8 +26,8 @@
   .pill.owner{border-color:var(--ok);color:var(--ok)} .pill.bad{border-color:var(--bad);color:var(--bad)}
   .work{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;padding:14px 18px;min-height:0}
   .left{display:flex;flex-direction:column;min-height:0;gap:10px}
-  .scanrow{display:flex;gap:10px}
-  #scan{font-size:24px;padding:14px 16px;letter-spacing:.04em}
+  .scanrow{display:flex;align-items:stretch;gap:10px;min-width:0}
+  #scan{flex:0 1 36%;min-width:190px;max-width:420px;font-size:24px;padding:14px 16px;letter-spacing:.04em}
   .cartbox{flex:1;overflow:auto;background:var(--glass);border:1px solid var(--line);min-height:0}
   .cartbox table{box-shadow:none;border:0;width:100%;border-collapse:collapse;backdrop-filter:none;background:transparent}
   .cartbox td,.cartbox th{padding:9px 12px;font-size:16px}
@@ -43,9 +43,10 @@
   .hints{font-size:12px;color:var(--muted);line-height:1.9}
   kbd{font:600 11px var(--sans);padding:1px 6px;background:var(--kbd);border:1px solid var(--line-strong)}
   /* product picture row + thumbnails: a product with no picture shows the POS logo */
-  .prodrow{display:flex;align-items:center;gap:14px;padding:8px 14px;background:var(--glass);border:1px solid var(--line);min-height:96px}
-  .prodrow img{width:80px;height:80px;object-fit:contain;background:#fff;border:1px solid var(--line);flex:0 0 auto}
-  .prodrow .pn{font:600 20px/1.25 var(--serif);color:var(--text)} .prodrow .ps{font-size:13px;color:var(--muted);margin-top:2px}
+  .prodrow{display:flex;flex:1;align-items:center;gap:10px;min-width:0;padding:6px 10px;background:var(--glass);border:1px solid var(--line);min-height:72px}
+  .prodrow img{width:58px;height:58px;object-fit:contain;background:#fff;border:1px solid var(--line);flex:0 0 auto}
+  .prodrow>div{min-width:0}
+  .prodrow .pn{font:600 18px/1.2 var(--serif);color:var(--text);overflow-wrap:anywhere} .prodrow .ps{font-size:12px;color:var(--muted);margin-top:2px}
   img.thumb{width:38px;height:38px;object-fit:contain;background:#fff;border:1px solid var(--line);vertical-align:middle;margin-right:10px}
   img.nopic{padding:3px;box-sizing:border-box}
   #msg{min-height:22px;font-size:14px} #msg.err{color:var(--bad)} #msg.ok{color:var(--ok)}
@@ -106,7 +107,7 @@
     .left{min-height:0}.cartbox{flex:none;max-height:46vh;min-height:140px}
     .prodrow{min-height:0;padding:6px 10px}.prodrow img{width:52px;height:52px}.prodrow .pn{font-size:16px}
     .right{order:0}.hints{display:none}
-    #scan{flex:1;min-width:0;min-height:46px;font-size:18px;padding:12px}
+    #scan{flex:0 1 36%;min-width:180px;max-width:420px;min-height:46px;font-size:18px;padding:12px}
     .scanrow button{min-height:44px}
     .grand{font-size:34px}
     .cartbox td,.cartbox th{padding:8px 8px;font-size:14px}
@@ -119,6 +120,10 @@
     .panel{min-width:0;padding:12px}
     .tot{font-size:14px}
     .grand{font-size:32px}
+    .scanrow{display:grid;grid-template-columns:minmax(0,1fr) 48px}
+    #scan{grid-column:1;grid-row:1;flex:none;width:100%;min-width:0;max-width:none}
+    #cam-btn{grid-column:2;grid-row:1}
+    .prodrow{grid-column:1/-1;min-height:64px}
     .dlg .btns>*{min-height:44px}
   }
   @media (max-width:380px){
@@ -152,6 +157,7 @@
   #standard-view #cartbox{flex:1}
   #quick-view{display:none;flex:1;min-height:0;flex-direction:column;gap:10px}
   #quick-search{flex:0 0 auto;min-height:48px;font-size:19px;padding:12px 14px}
+  #quick-view .scanrow #quick-search{flex:1;min-width:0}
   #quick-products{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;overflow:auto;align-content:start;min-height:0;padding:2px}
   .quick-product{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;min-height:190px;padding:8px;text-align:left;text-transform:none;letter-spacing:0;color:var(--text);background:var(--glass);border:1px solid var(--line)}
   .quick-product:hover,.quick-product:focus-visible{background:var(--glass-hi);border-color:var(--focus-ring)}
@@ -239,16 +245,16 @@
       <div class="scanrow">
         <input id="scan" autofocus autocomplete="off" spellcheck="false" aria-label="Scan or type a product code. Use 3*code for a quantity."
                placeholder="Scan barcode, or type a code (3*code for quantity)">
-        <button type="button" id="cam-btn" class="ghost cs-btn" hidden>Camera</button>
+        <button type="button" id="cam-btn" class="ghost cs-btn camera-icon-btn" aria-label="Scan with camera" title="Scan with camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+        <div class="prodrow" id="prodrow" aria-live="polite"></div>
       </div>
       <div id="msg" role="status" aria-live="polite"></div>
-      <div class="prodrow" id="prodrow" aria-live="polite"></div>
       <div id="cartpanel"><div class="cartbox" id="cartbox"></div></div>
     </div>
     <section id="quick-view" role="tabpanel" aria-labelledby="quick-tab" aria-label="Quick sell products">
-      <input id="quick-search" type="search" autocomplete="off" spellcheck="false"
+      <div class="scanrow"><input id="quick-search" type="search" autocomplete="off" spellcheck="false"
              aria-label="Search or scan products to filter the product list"
-             placeholder="Search products or scan a barcode...">
+             placeholder="Search products or scan a barcode..."><button type="button" id="quick-cam-btn" class="ghost cs-btn camera-icon-btn" aria-label="Scan with camera" title="Scan with camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
       <div id="quick-products" aria-live="polite"></div>
       <button type="button" id="quick-more" class="ghost" hidden>More products</button>
       <div id="quick-msg" role="status" aria-live="polite"></div>
@@ -419,6 +425,8 @@
     if (it.pack) sub.push(esc(it.pack));
     if (it.selling_unit) sub.push(esc(it.selling_unit));
     sub.push(it.quantity + " &times; " + fmt(it.unit_price) + " = " + fmt(it.line_total));
+    sub.push((it.shelf ? "Shelf " + esc(it.shelf) : "Shelf unassigned") + " &middot; " +
+      esc(it.stock) + " " + esc(it.base_unit || "units") + " remaining");
     row.innerHTML = pic(it, "") + '<div><div class="pn">' + esc(it.name) + '</div><div class="ps">' + sub.join(" &middot; ") + "</div></div>";
   }
   function renderCart() {
@@ -1395,8 +1403,13 @@
 })();
 </script>
 <script>
-(function(){ var b=document.getElementById("cam-btn"), i=document.getElementById("scan");
-  if (window.CamScan && navigator.mediaDevices && b) { b.hidden=false; CamScan.attach(i,b); } })();
+(function(){
+  if (!window.CamScan || !navigator.mediaDevices) return;
+  var b=document.getElementById("cam-btn"), i=document.getElementById("scan");
+  if (b && i) { b.hidden=false; CamScan.attach(i,b); }
+  var quickButton=document.getElementById("quick-cam-btn"), quickInput=document.getElementById("quick-search");
+  if (quickButton && quickInput) { quickButton.hidden=false; CamScan.attach(quickInput,quickButton); }
+})();
 </script>
 </body>
 </html>

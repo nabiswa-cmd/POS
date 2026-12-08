@@ -191,6 +191,11 @@ input[type=checkbox]{width:auto;margin-right:6px;accent-color:var(--muted)}
 .btn.ghost,button.ghost{background:var(--ghost);color:var(--text);border:1px solid var(--line-strong)}
 .btn.danger,button.danger{background:transparent;color:var(--bad);border:1px solid var(--bad)}
 .btn.btn-action,button.btn-action{background-color:var(--gold);background-image:var(--grad-gold);color:#2a1f08;border-color:#b8903a}
+.camera-scan-row{display:flex;align-items:center;gap:8px;width:100%;min-width:0}
+.camera-scan-row>input,.camera-scan-row>textarea{flex:1 1 0;width:0;min-width:0;margin:0}
+.camera-icon-btn{display:inline-flex;flex:0 0 48px;width:48px;align-items:center;justify-content:center;min-height:48px;padding:0;color:var(--text)}
+.camera-icon-btn[hidden]{display:none}
+.camera-icon-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 
 a{color:var(--link)}a:hover{color:var(--link-hi)}

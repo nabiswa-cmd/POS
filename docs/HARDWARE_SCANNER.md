@@ -15,6 +15,10 @@ setup and no driver. It types the code and presses Enter.
 To test: open the sales screen, scan any product label. If the product appears, the scanner is working.
 If the scanner types nothing at all, check it is in "USB HID keyboard" mode (see the scanner's manual).
 
+On camera-capable devices, manager product search, stock search, receiving, shelf assignment, product barcode
+entry and label selection also offer a **Camera** button beside the scan field. Camera access requires HTTPS
+(or localhost) and browser permission. On label selection, the camera can stay open to scan multiple codes.
+
 ## Product search and unknown barcodes
 POS search results show the product's manufacturer barcode when one is registered, otherwise its shop SKU.
 When an unknown UPC/EAN/GTIN barcode is scanned, the POS can look it up in online catalogues. Your own

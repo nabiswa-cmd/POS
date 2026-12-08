@@ -112,7 +112,8 @@ class SellingUnitForm(forms.Form):
 
 
 class CodeForm(forms.Form):
-    code = forms.CharField(max_length=40, label="Barcode or code", help_text="Scan the barcode here, or type a code.")
+    code = forms.CharField(max_length=40, label="Barcode or code", help_text="Scan the barcode here, or type a code.",
+                           widget=forms.TextInput(attrs={"data-camera-scan": ""}))
     kind = forms.ChoiceField(choices=[(ProductCode.KIND_BARCODE, "Manufacturer barcode"),
                                       (ProductCode.KIND_MANUAL, "Manual code")], initial=ProductCode.KIND_BARCODE)
     packaging = forms.ModelChoiceField(queryset=Packaging.objects.none(), required=False, label="Applies to pack",

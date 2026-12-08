@@ -4,7 +4,7 @@
 {% if imported %}<p class="msg error">Scanned products waiting for review. Check the name and details, set a selling price and stock, then activate the product.</p>{% endif %}
 <form method="get" class="card row noprint">
   {% if imported %}<input type="hidden" name="imported" value="1">{% endif %}
-  <div style="flex:3"><label for="q">Search or scan</label><input id="q" type="search" name="q" value="{{ q }}" data-search data-autofocus></div>
+  <div style="flex:3"><label for="q">Search or scan</label><input id="q" type="search" name="q" value="{{ q }}" data-search data-autofocus data-camera-scan></div>
   <div><label for="category">Category</label><select id="category" name="category"><option value="">All</option>{% for c in categories %}<option value="{{ c.pk }}"{% if selected_category == c.pk|stringformat:"s" %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
   <div><label for="shelf">Shelf</label><select id="shelf" name="shelf"><option value="">All</option>{% for s in shelves %}<option value="{{ s.pk }}"{% if selected_shelf == s.pk|stringformat:"s" %} selected{% endif %}>{{ s.code }}</option>{% endfor %}</select></div>
   <div style="flex:0 0 auto"><label style="color:var(--text)"><input type="checkbox" name="inactive" value="1"{% if inactive %} checked{% endif %}{% if imported %} disabled{% endif %}>Show inactive</label></div>

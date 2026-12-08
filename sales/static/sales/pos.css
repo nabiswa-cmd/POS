@@ -9,7 +9,7 @@ body.pos header .who{display:flex;align-items:center;gap:6px}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padding:14px 16px;min-height:0}
 .left{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:10px;min-height:0}
 .scanrow{display:flex;gap:10px;align-items:stretch}
-.scanrow input{font-size:26px;padding:14px 16px;font-weight:600;letter-spacing:.02em}
+.scanrow input{flex:1;min-width:0;font-size:26px;padding:14px 16px;font-weight:600;letter-spacing:.02em}
 .scanrow .search-btn{flex:0 0 auto}
 #last{min-height:58px;padding:10px 16px;display:flex;align-items:baseline;justify-content:space-between;gap:16px}
 #last .nm{font:600 22px var(--serif)}

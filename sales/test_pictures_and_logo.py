@@ -4,6 +4,7 @@ from django.test import override_settings
 from unittest.mock import patch
 
 from catalog import views as catalog_views
+from catalog.models import Shelf
 from core.models import ReceiptSettings
 
 from . import printing, services, views
@@ -25,6 +26,18 @@ class ProductPictureTests(SalesCase):
         item = views.cart_payload(sale)["items"][0]
         self.assertEqual(item["image"], "/media/products/jw-black.jpg")
         self.assertEqual(catalog_views._product_json(self.product)["image"], "/media/products/jw-black.jpg")
+
+    def test_scanned_cart_item_includes_shelf_and_remaining_stock(self):
+        shelf = Shelf.objects.create(code="B7", name="Back wall")
+        self.product.shelf = shelf
+        self.product.save(update_fields=["shelf"])
+
+        sale, _line = self.scan()
+        item = views.cart_payload(sale)["items"][0]
+
+        self.assertEqual(item["shelf"], "B7")
+        self.assertEqual(item["stock"], 10)
+        self.assertEqual(item["base_unit"], "bottle")
 
     def test_cart_endpoint_includes_the_image_field(self):
         self.scan()

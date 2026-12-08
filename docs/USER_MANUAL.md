@@ -72,7 +72,7 @@ The owner can change these keys (Shop settings > POS shortcuts). If a change is 
 
 ### 3.2 Making a sale
 
-1. **Scan** each bottle. Any USB or Bluetooth barcode scanner in its normal "keyboard" mode works. The product and price appear. If a scan is missed, type the code and press **Enter**, or press **F2** and type part of the name.
+1. **Scan** each bottle. Any USB or Bluetooth barcode scanner in its normal "keyboard" mode works. The product and price appear beside the scan box, along with its assigned shelf and current system stock count. If a scan is missed, type the code and press **Enter**, or press **F2** and type part of the name.
 2. Fix quantities with **F4**; take a line off with **Delete** (a supervisor must approve).
 3. Add the customer's name with **Alt+C** if you want it on the receipt (optional).
 4. Take payment (3.3, or section 4 for M-PESA), then **F10** to print the receipt.

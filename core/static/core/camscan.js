@@ -7,6 +7,7 @@
 var CamScan = (function () {
     "use strict";
     var FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"];
+    var CAMERA_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg>';
     var ZXING_SRC = (document.currentScript && document.currentScript.src || "").replace(/camscan\.js.*$/, "vendor/zxing.min.js");
     var state = null;
 
@@ -106,13 +107,29 @@ var CamScan = (function () {
         if (!input) return;
         btn = btn || document.createElement("button");
         btn.type = "button";
-        if (!btn.parentNode) { btn.className = "cs-btn ghost"; btn.textContent = "Camera"; input.insertAdjacentElement("afterend", btn); }
+        if (!btn.parentNode) {
+            btn.className = "cs-btn ghost";
+            var fieldRow = document.createElement("div");
+            fieldRow.className = "camera-scan-row";
+            input.parentNode.insertBefore(fieldRow, input);
+            fieldRow.appendChild(input);
+            fieldRow.appendChild(btn);
+        }
+        btn.classList.add("camera-icon-btn");
+        btn.setAttribute("aria-label", "Scan with camera");
+        btn.title = "Scan with camera";
+        if (!btn.querySelector("svg")) btn.innerHTML = CAMERA_ICON;
         btn.addEventListener("click", function () {
             open(function (code) {
+                if (input.tagName.toLowerCase() === "textarea") {
+                    input.value = input.value ? input.value.replace(/\s*$/, "") + "\n" + code : code;
+                    input.dispatchEvent(new Event("input", { bubbles: true }));
+                    return;
+                }
                 input.value = code;
                 input.dispatchEvent(new Event("input", { bubbles: true }));
                 input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true }));
-            });
+            }, { keepOpen: input.hasAttribute("data-camera-keep-open") });
         });
         return btn;
     }

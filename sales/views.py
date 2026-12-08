@@ -52,6 +52,7 @@ def _item_json(item):
         "total_volume_ml": str(item.total_volume_ml) if item.total_volume_ml is not None else None,
         "quantity": item.quantity, "list_price": str(item.list_price), "unit_price": str(item.unit_price),
         "discount": str(item.discount), "line_total": str(item.line_total), "stock": product.stock_qty,
+        "base_unit": product.base_unit, "shelf": product.shelf.code if product.shelf_id else "",
         "price_changed": item.unit_price != item.list_price, "image": product.image_url,
     }
 
@@ -60,7 +61,7 @@ def cart_payload(sale):
     if sale is None:
         return {"id": None, "ref": None, "customer": "", "customer_pin": "", "items": [], "count": 0,
                 "subtotal": "0.00", "discount": "0.00", "total": "0.00", "vat_included": None}
-    items = list(sale.items.select_related("product"))
+    items = list(sale.items.select_related("product", "product__shelf"))
     vat = None
     shop = ShopSettings.load()
     if shop.vat_registered:

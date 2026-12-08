@@ -21,7 +21,7 @@
   .receiving-search-status{padding:8px 12px;color:var(--muted);font-size:13px}
 </style>
 <form method="post" id="receiving-item-form" class="card" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="add_item">{{ item_form.non_field_errors }}
-<div class="row"><div class="receiving-product-search">{{ item_form.code.label_tag }}<input type="text" id="id_code" name="code" value="{{ item_form.code.value|default:'' }}" data-autofocus autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="receiving-product-results" placeholder="Search by product, brand, SKU or scan a barcode">
+<div class="row"><div class="receiving-product-search">{{ item_form.code.label_tag }}<input type="text" id="id_code" name="code" value="{{ item_form.code.value|default:'' }}" data-autofocus data-camera-scan autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="receiving-product-results" placeholder="Search by product, brand, SKU or scan a barcode">
 <div id="receiving-product-results" role="listbox" aria-label="Matching products" hidden></div><div id="receiving-search-status" class="receiving-search-status" role="status" aria-live="polite" hidden></div>{{ item_form.code.errors }}</div>
 <div>{{ item_form.pack.label_tag }}{{ item_form.pack }}{{ item_form.pack.errors }}</div></div>
 <div id="receiving-lookup-result" class="msg" role="status" aria-live="polite" hidden></div>
@@ -115,7 +115,10 @@
     searchTimer = setTimeout(searchProducts, 180);
   });
   codeInput.addEventListener("keydown", function (event) {
-    if (event.key === "ArrowDown" && !productResults.hidden) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      form.requestSubmit();
+    } else if (event.key === "ArrowDown" && !productResults.hidden) {
       event.preventDefault();
       var first = productResults.querySelector("button");
       if (first) first.focus();
