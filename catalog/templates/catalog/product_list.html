@@ -4,6 +4,9 @@
 .product-add-button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 18px;border:0;border-radius:10px;background:#a51e1f;color:#fff;font-weight:700;text-decoration:none}
 .product-add-button:hover{background:#b3372f}
 .product-add-button:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+.product-photo-cell{width:80px;min-width:80px;text-align:center}
+.product-thumbnail{display:inline-block;width:64px;height:64px;object-fit:contain;vertical-align:middle;border-radius:6px;background:var(--glass-hi)}
+.product-no-photo{color:var(--muted);font-size:12px}
 </style>
 <h1>Products</h1><p class="sub">{{ page.paginator.count }} product{{ page.paginator.count|pluralize }}.</p>
 {% if imported %}<p class="msg error">Scanned products waiting for review. Check the name and details, set a selling price and stock, then activate the product.</p>{% endif %}
