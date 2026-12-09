@@ -174,7 +174,7 @@ Do these once, in this order. The system is set up with the owner account, three
 
 1. **Shop details.** Django admin (`/admin/`, same owner login) > **Shop settings**: shop name, address, phone, email, **KRA PIN**, currency, **VAT** (leave off until you are VAT registered; the standard rate is 16%), **POS opening policy** (section 2), and **Receiving requires approval** (if ticked, deliveries wait for a supervisor before stock changes).
    - **Costing method** (weighted average or FIFO): choose it now. **It locks after the first sale** and cannot change after that.
-2. **Receipt settings:** paper width (80 mm or 58 mm) and, only for a Windows shop-server PC with its own attached printer, the exact printer name. On a VPS, use the receipt-agent setup for a shared till printer; otherwise leave the name blank for each device's local print dialog.
+2. **Receipt settings:** paper width (80 mm or 58 mm) and, only for a Windows shop-server PC with its own attached printer, the exact printer name. For a VPS-connected till printer, use **Printers & scanners** to generate an installer code, pair the Till PC, then assign its discovered queue and scanner mode to a till. Otherwise leave the server printer name blank for each device's local print dialog.
 3. **Staff.** **Manager > Staff**: for each person enter username, first and last name, **Staff role** (Cashier, Supervisor, Receiving Clerk), a **password** (at least 8 characters) and optionally a **POS PIN** (4 to 8 digits). Give everyone **their own** account.
 4. **Categories & brands** and **Suppliers** (name, contact, phone, email, address, KRA PIN).
 5. **Products.** **Manager > Products > add** (section 8.1).

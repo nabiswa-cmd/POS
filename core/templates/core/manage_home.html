@@ -90,6 +90,7 @@
   {% if "reports.sales.view" in perms %}<a class="tile" href="/manage/charts/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.chart }}"/></svg><b>Sales trends</b></a>{% endif %}
   {% if is_manager or "reports.sales.view" in perms or "reports.financial.view" in perms or "stock.view" in perms or "audit.view" in perms %}<a class="tile main" href="/intelligence/" aria-label="Open K8 Intelligence"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 14.2 9l6.2 2.2-6.2 2.2-2.2 6.2-2.2-6.2L3.6 11.2 9.8 9 12 2.8Z"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg><b>K8 Intelligence</b><span class="badge">AI</span></a>{% endif %}
   {% if "staff.manage" in perms %}<a class="tile" href="/manage/staff/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.people }}"/></svg><b>Add cashier or till supervisor</b></a>{% endif %}
+  {% if is_manager %}<a class="tile" href="/manage/devices/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4z"/><path d="M8 20h8M12 16v4M7 8h4M7 11h7"/></svg><b>Printers &amp; scanners</b></a>{% endif %}
   {% if is_manager %}<a class="tile" href="/admin/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.people }}"/></svg><b>Staff, roles &amp; settings</b></a>{% endif %}
 </div>
 </div>

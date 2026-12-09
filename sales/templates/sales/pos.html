@@ -8,6 +8,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="{% static 'core/icons/icon-32.png' %}">
 <link rel="apple-touch-icon" href="{% static 'core/apple-touch-icon.png' %}">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="{% static 'core/camscan.css' %}?v=20261209-1">
 <meta name="theme-color" content="#231f1e">
 <script>
 /* Parchment (light) and charcoal (dark). The theme button or Alt+T switches. */
@@ -17,7 +18,7 @@ var n=d.getAttribute("data-theme")==="light"?"dark":"light";d.setAttribute("data
 </script>
 <link rel="stylesheet" href="{% static 'core/posloader.css' %}?v=20261202">
 <script src="{% static 'core/posloader.js' %}?v=20261203"></script>
-<script src="{% static 'core/camscan.js' %}?v=20261207-2"></script>
+<script src="{% static 'core/camscan.js' %}?v=20261209-1"></script>
 <script src="{% static 'core/pwa.js' %}" defer></script>
 <script>PosLoader.watch({ overlayDelay: 900 });</script>
 <style>
@@ -41,7 +42,7 @@ kbd{font:600 11px var(--sans);padding:1px 6px;border-radius:3px;background:var(-
 /* status chips */
 .bar{display:flex;align-items:center;gap:14px;min-height:32px;padding:2px 12px;font-size:12px;color:var(--muted);background:var(--surface-nav);border-bottom:1px solid var(--line)}
 .bar b{color:var(--text);font-weight:600}.bar .grow{flex:1}
-.bar-mark{height:20px;width:auto}
+.bar-mark{height:20px;width:auto;padding:2px;background:#fff;border-radius:4px}
 .pill{padding:1px 9px;border:1px solid var(--line-strong);border-radius:99px;font-size:11px}
 .pill.owner{border-color:var(--ok);color:var(--ok)}.pill.bad{border-color:var(--bad);color:var(--bad);text-decoration:none}
 #conn:not(.bad)::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--ok)}
@@ -157,7 +158,7 @@ td small{display:block;margin-top:1px;font-size:11px;font-weight:400;color:var(-
 .dlg-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.dlg-head h2{margin:0}
 .dlg .note{margin:0 0 10px;font-size:13px;color:var(--muted)}
 .dlg label{display:block;margin:12px 0 4px;font-size:12px;color:var(--muted)}
-.dlg input,.dlg select{width:100%;min-height:48px;padding:0 14px;font-size:16px;border-radius:10px}
+.dlg input,.dlg select,.dlg textarea{width:100%;max-width:100%;min-width:0;min-height:48px;padding:0 14px;font-size:16px;border-radius:10px}
 .dlg .err{min-height:20px;margin-top:8px;font-size:14px;color:var(--bad)}
 .dlg .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
 .dlg button,.dlg .btns>*{min-height:48px;padding:0 18px;border-radius:10px}
@@ -201,6 +202,11 @@ img.search-thumb{width:46px;height:46px;object-fit:contain;background:#fff;borde
 .dlg input,.dlg select{color:var(--text);background:var(--bg);border:1px solid var(--line-strong)}
 .dlg input:focus,.dlg select:focus{outline:0;border-color:var(--blue)}
 
+@media (max-width:1200px){
+  .work{grid-template-columns:minmax(0,1fr) minmax(340px,42vw)}
+  .right{min-width:0}
+  .pos-tabs button,#scan,#quick-search,.camera-icon-btn{min-height:44px}
+}
 /* tablets */
 @media (max-width:1150px){.k{font-size:12px}.methods .k{font-size:13px}.grand{font-size:28px}#totals .tr{min-width:250px}}
 /* phones / small tablets: one column, page scrolls */
@@ -294,8 +300,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
 
 .sidebar-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 16px 14px;border-bottom:1px solid #403836}
 .sidebar-brand{display:flex;align-items:center;gap:12px;min-width:0}
-.sidebar-logo{width:42px;height:42px;flex:0 0 auto;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#c02a2b,#7c1516);
-  border:1px solid #e6dbbb;color:#f1ead6;font:800 18px/1 "Inter","Segoe UI",system-ui,sans-serif;letter-spacing:.02em}
+.sidebar-logo{width:42px;height:42px;flex:0 0 auto;display:block;padding:3px;object-fit:contain;border-radius:12px;background:#fff;border:1px solid #e6dbbb}
 .sidebar-brand-text{display:flex;flex-direction:column;min-width:0}
 .sidebar-brand-text strong{font:700 16px/1.2 'Minion Pro','Palatino Linotype',Georgia,serif;color:#f1ead6}
 .sidebar-brand-text small{margin-top:2px;font:600 10px/1 "Inter","Segoe UI",sans-serif;letter-spacing:.18em;color:#e6dbbb;opacity:.75}
@@ -334,7 +339,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
 </style>
 </head>
 
-<body class="pos" data-till="{{ till_number }}">
+<body class="pos" data-till="{{ till_number }}" data-scanner-mode="{{ scanner_mode|default:'USB_CAMERA' }}">
 
 <!-- SIDEBAR -->
 <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
@@ -343,7 +348,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
 
     <div class="sidebar-header">
         <div class="sidebar-brand">
-            <div class="sidebar-logo">K8</div>
+            <img class="sidebar-logo" src="{% static 'core/logo-mark.png' %}?v=20261209-1" alt="K8 Systems">
             <div class="sidebar-brand-text">
                 <strong>K8 Systems</strong>
                 <small>POINT OF SALE</small>
@@ -464,7 +469,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
 
   <!-- STATUS BAR -->
   <div class="bar">
-    <img class="bar-mark" src="{% static 'core/logo-mark.png' %}?v=20261201" alt="POS logo">
+    <img class="bar-mark" src="{% static 'core/logo-mark.png' %}?v=20261209-1" alt="K8 Systems">
     <span><b id="shop">{{ shop_name }}</b></span>
     <span>Till <b id="till">-</b></span>
     <span>Cashier <b id="cashier">-</b></span>
@@ -546,7 +551,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
     </div>
 
     <div class="mark" aria-hidden="true">
-      <img src="{% static 'core/logo-mark.png' %}?v=20261201" alt=""><b>{{ shop_name }}</b>
+      <img src="{% static 'core/logo-mark.png' %}?v=20261209-1" alt=""><b>{{ shop_name }}</b>
     </div>
 
     <div class="kgrid bottom">
@@ -700,7 +705,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
   function items() { return (S.cart && S.cart.items) || []; }
   function selItem() { var it = items(); return S.sel >= 0 && S.sel < it.length ? it[S.sel] : null; }
   function moveSel(d) { var n = items().length; if (!n) return; S.sel = Math.max(0, Math.min(n - 1, S.sel + d)); renderCart(); }
-  var LOGO = "{% static 'core/logo-mark.png' %}?v=20261201", LOGO_PRINT = "{% static 'core/receipt-logo.png' %}?v=20261201";
+  var LOGO = "{% static 'core/logo-mark.png' %}?v=20261209-1", LOGO_PRINT = "{% static 'core/receipt-logo.png' %}?v=20261209-1";
   function pic(it, cls) {
     var src = it && it.image ? it.image : "";
     return '<img class="' + cls + (src ? "" : " nopic") + '" src="' + esc(src || LOGO) + '" alt="" ' +
@@ -1811,11 +1816,11 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
 <!-- Camera scanner hookup (unchanged) -->
 <script>
 (function(){
-  if (!window.CamScan || !navigator.mediaDevices) return;
+  if (!window.CamScan) return;
   var b=document.getElementById("cam-btn"), i=document.getElementById("scan");
-  if (b && i) { b.hidden=false; CamScan.attach(i,b); }
+  if (b && i) CamScan.attach(i,b);
   var quickButton=document.getElementById("quick-cam-btn"), quickInput=document.getElementById("quick-search");
-  if (quickButton && quickInput) { quickButton.hidden=false; CamScan.attach(quickInput,quickButton); }
+  if (quickButton && quickInput) CamScan.attach(quickInput,quickButton);
 })();
 </script>
 

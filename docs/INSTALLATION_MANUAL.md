@@ -458,12 +458,13 @@ For ordinary VPS printing, each **browser or POS app opens the local print dialo
 
 To share one printer attached to one Windows till among all VPS-connected tills and phones, configure that till as the **shared receipt printer host**:
 
-1. On the VPS, apply migrations, then run `python manage.py receipt_agent_token`. Copy the token it prints; it is shown only once.
-2. Run the current Windows installer on the chosen till PC. Choose **Till PC**, enter the VPS `https://` address, then paste the token and the exact installed Windows printer name on the optional shared-printer page.
-3. Keep that PC on and connected to the internet. Its protected **WinesPOS Printer Agent** task collects queued receipts over HTTPS and prints locally. Other devices send receipts to it without needing their own printer. If the host is off or disconnected, jobs wait until it reconnects. Agent activity is recorded in `C:\ProgramData\WinesPOS\config\receipt-printer-agent.log`.
-4. Leave **Manager > Receipt settings > Printer name** blank on the VPS. That field is only for a printer attached to a Windows PC running the POS server. Do not set `WINESPOS_RECEIPT_PRINTER` on the VPS.
+1. In the VPS Manager, open **Printers & scanners** and generate a one-time pairing code.
+2. Run the current Windows installer on the chosen till PC. Choose **Till PC**, enter the VPS `https://` address and pairing code, then select the detected printer queue/type and scanner mode.
+3. Return to **Printers & scanners** and assign the connected device to its till. The installed queues are discovered on that Windows PC, not on the VPS.
+4. Keep that PC on and connected to the internet. Its protected **WinesPOS Printer Agent** task collects that till's queued receipts over HTTPS and prints locally. If the host is off or disconnected, jobs wait until it reconnects. Agent activity is recorded in `C:\ProgramData\WinesPOS\config\receipt-printer-agent.log`.
+5. Leave **Manager > Receipt settings > Printer name** blank on the VPS. That field is only for a printer attached to a Windows PC running the POS server. Do not set `WINESPOS_RECEIPT_PRINTER` on the VPS.
 
-The agent runs as Windows SYSTEM, so install the printer driver for all users. USB or network-connected printers are the safest choice; a Bluetooth printer paired only to one user's Windows profile may not be visible to the agent. To revoke the host token, run `python manage.py receipt_agent_token --revoke` on the VPS.
+The agent runs as Windows SYSTEM, so install the printer driver for all users. USB or network-connected printers are the safest choice; a Bluetooth printer paired only to one user's Windows profile may not be visible to the agent. The one-time pairing code is consumed during setup; generate a new code if the till needs to be paired again.
 
 Without a shared printer host, leave the VPS printer name blank and use each device's local print dialog. A phone can print directly only to a printer supported by its own operating system (for example, a compatible Wi-Fi or paired Bluetooth printer); a printer plugged into another computer is not automatically visible to it.
 

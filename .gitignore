@@ -1,34 +1,18 @@
-(
-echo.
-echo # Gradle generated files
-echo .gradle/
-echo **/.gradle/
-echo **/build/
-echo local.properties
-echo **/local.properties
-echo *.iml
-echo .idea/
-echo.
-echo # Python generated files
-echo __pycache__/
-echo *.pyc
-echo venv/
-echo .venv/
-echo env/
-echo.
-echo # Secrets and runtime data
-echo .env
-echo .env.*
-echo !.env.example
-echo *.sqlite3
-echo *.db
-echo *.dump
-echo *.log
-echo media/
-echo uploads/
-echo staticfiles/
-echo backups/
-) >> .gitignore.env
+# Generated build and release artifacts
+/build/
+/dist/
+**/build/
+**/dist/
+
+# Python generated files
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+
+# Secrets and runtime data
+.env
 .env.*
 !.env.example
 *.sqlite
@@ -36,11 +20,6 @@ echo backups/
 *.db
 *.dump
 *.log
-.gradle/
-**/.gradle/
-venv/
-.venv/
-__pycache__/
 media/
 uploads/
 staticfiles/

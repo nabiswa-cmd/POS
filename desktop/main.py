@@ -5,6 +5,7 @@
     manage <django command...>      e.g. manage migrate, manage selfcheck, manage backup_db, manage restore_db <zip> --yes
     configure ...                   first-run settings (see desktop/configure.py)
     printers [--test NAME]          list printers / test one
+    pair-agent ...                  pair a local receipt printer with an online POS
 """
 import os
 import sys
@@ -43,6 +44,9 @@ def main(argv=None):
     if command == "printers":
         from desktop import printers
         return printers.main(rest)
+    if command == "pair-agent":
+        from desktop import receipt_agent_setup
+        return receipt_agent_setup.main(rest)
     print(f"Unknown command '{command}'.\n{__doc__}", file=sys.stderr)
     return 2
 

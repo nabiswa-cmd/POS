@@ -13,6 +13,7 @@ var CamScan = (function () {
 
     function secure() { return window.isSecureContext || /^(localhost|127\.0\.0\.1)$/.test(location.hostname); }
     function hasCamera() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
+    function supported() { return hasCamera() && secure(); }
     function beep() {
         try { var C = window.AudioContext || window.webkitAudioContext, c = new C(), o = c.createOscillator(); o.frequency.value = 1100;
               o.connect(c.destination); o.start(); setTimeout(function () { o.stop(); c.close(); }, 90); } catch (e) {}
@@ -105,6 +106,11 @@ var CamScan = (function () {
     /* Add a Camera button after an input. Hardware scanners keep working; this is only an extra. */
     function attach(input, btn) {
         if (!input) return;
+        var mode = document.body.getAttribute("data-scanner-mode") || "USB_CAMERA";
+        if (mode === "USB_ONLY" || mode === "NONE" || !supported()) {
+            if (btn) btn.hidden = true;
+            return btn;
+        }
         btn = btn || document.createElement("button");
         btn.type = "button";
         if (!btn.parentNode) {
@@ -116,6 +122,7 @@ var CamScan = (function () {
             fieldRow.appendChild(btn);
         }
         btn.classList.add("camera-icon-btn");
+        btn.hidden = false;
         btn.setAttribute("aria-label", "Scan with camera");
         btn.title = "Scan with camera";
         if (!btn.querySelector("svg")) btn.innerHTML = CAMERA_ICON;
@@ -133,5 +140,5 @@ var CamScan = (function () {
         });
         return btn;
     }
-    return { open: open, close: close, attach: attach, supported: function () { return hasCamera() && secure(); } };
+    return { open: open, close: close, attach: attach, supported: supported };
 })();

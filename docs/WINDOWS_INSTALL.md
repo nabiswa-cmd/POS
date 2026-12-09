@@ -56,11 +56,14 @@ It prints PASS/FAIL for: shortcuts exist and start the right window, settings fi
 By default receipts use the current device's print dialog. The server-side **WinesPOS Printer** task is for a Windows **Shop server PC** with a printer attached to that same server. It does not run on a **Till PC** connected to a VPS.
 
 For a VPS with one printer connected to a Windows Till PC, use the local receipt agent:
-1. On the VPS, apply migrations, then run `python manage.py receipt_agent_token`. Copy the one-time token.
-2. Install/update WinesPOS on the chosen printer-host PC as **Till PC**. Enter the VPS `https://` address, then the token and exact local printer name on the optional shared-printer page. The installer stores the token in a protected file and starts **WinesPOS Printer Agent** at boot.
-3. On the printer-host PC, install the Windows printer driver for all users, set the receipt roll width (58 mm or 80 mm) and margins to 0, and verify the exact name with `"C:\Program Files\WinesPOS\WinesPOS.exe" printers`. The agent runs as SYSTEM; USB or network printers are preferable to Bluetooth devices paired only to an individual user's Windows profile.
-4. Keep the printer-host PC on and connected. Tills and phones send queued jobs through HTTPS; when the host is offline, jobs wait and print after it reconnects. The phone needs no paired printer or print dialog. Agent activity is recorded in `C:\ProgramData\WinesPOS\config\receipt-printer-agent.log`.
-5. Leave **Manager > Receipt settings > Printer name** blank on the VPS. That field and `WINESPOS_RECEIPT_PRINTER` are only for a printer attached to the Windows POS server itself. Revoke the agent token with `python manage.py receipt_agent_token --revoke`.
+1. In the online POS, open **Manager > Printers & scanners** and generate a one-time pairing code.
+2. Install/update WinesPOS on the printer-host PC as **Till PC**. Enter the VPS `https://` address and the code, then choose the detected printer queue/type and scanner mode. The installer stores a protected device token and starts **WinesPOS Printer Agent** at boot.
+3. Return to **Printers & scanners** and assign that connected device to its till, then save. Its queue list is discovered on Windows and reported securely; the browser cannot enumerate a remote PC's printers.
+4. On the printer-host PC, install the Windows printer driver for all users and set the receipt roll width (58 mm or 80 mm) and margins to 0. The agent runs as SYSTEM; USB or network printers are preferable to Bluetooth devices paired only to an individual user's Windows profile.
+5. Keep the printer-host PC on and connected. Receipts for its assigned till queue through HTTPS; when the host is offline, jobs wait and print after it reconnects. Agent activity is recorded in `C:\ProgramData\WinesPOS\config\receipt-printer-agent.log`.
+6. Leave **Manager > Receipt settings > Printer name** blank on the VPS. That field and `WINESPOS_RECEIPT_PRINTER` are only for a printer attached to the Windows POS server itself. Change the assigned till, printer, or scanner in **Printers & scanners** whenever the setup changes.
+
+The installer offers USB keyboard scanner (with optional camera), USB-only, camera-only, and no-scanner modes. USB keyboard scanners do not need a driver; their product-code input keeps working as usual. Camera scanning requires a camera-capable browser and an HTTPS page. To pair a PC later, generate a fresh code and run the installer again.
 
 If you do not install the agent, leave the VPS printer name blank and print from each device's own dialog to a printer that device can access. Setting a printer name on the VPS without a running agent will queue jobs that nothing can print.
 

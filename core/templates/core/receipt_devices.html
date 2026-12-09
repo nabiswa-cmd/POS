@@ -1,0 +1,87 @@
+{% extends "core/base.html" %}
+{% block title %}Printers & scanners{% endblock %}
+{% block content %}
+<style>
+.devices-page{max-width:1120px;margin:0 auto;color:var(--k8-text);font-family:var(--k8-sans)}
+.devices-page h1{margin:0 0 8px;font:700 28px/1.2 var(--k8-serif)}
+.devices-page .intro{margin:0 0 18px;color:var(--k8-muted);line-height:1.55}
+.device-panel{margin:16px 0;padding:20px;border:1px solid var(--k8-border);border-radius:16px;background:var(--k8-surface);box-shadow:var(--k8-shadow)}
+.device-panel h2{margin:0 0 10px;font:700 19px var(--k8-serif)}
+.device-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.device-grid label{display:block;font-size:12px;font-weight:700;color:var(--k8-muted)}
+.device-grid select{display:block;width:100%;min-width:0;min-height:42px;margin-top:5px;padding:8px 10px;border:1px solid var(--k8-border);border-radius:9px;background:var(--k8-background);color:var(--k8-text);font:inherit}
+.device-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.device-actions button{min-height:40px;padding:0 16px;border:1px solid #a51e1f;border-radius:9px;background:#a51e1f;color:#fff;font:700 13px var(--k8-sans);cursor:pointer}
+.pair-code{display:inline-block;margin:4px 0;padding:10px 14px;border:1px dashed var(--k8-border);border-radius:9px;background:var(--k8-background);font:700 24px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.18em}
+.device-error{padding:10px 12px;border-radius:8px;background:#fbe5e2;color:#8f1719;font-weight:600}
+.device-list{margin:0;padding:0;list-style:none}
+.device-list li{padding:5px 0;overflow-wrap:anywhere}
+.device-meta{color:var(--k8-muted);font-size:13px}
+@media(max-width:650px){.device-panel{padding:15px}.device-grid{grid-template-columns:minmax(0,1fr)}.devices-page h1{font-size:24px}}
+</style>
+
+<div class="devices-page">
+  <h1>Printers &amp; scanners</h1>
+  <p class="intro">Pair each Windows till once. It reports its installed printer queues securely; choose the receipt printer, printer type, scanner mode, and till below.</p>
+
+  {% if error %}<p class="device-error" role="alert">{{ error }}</p>{% endif %}
+  {% if pairing_code %}
+    <section class="device-panel" aria-live="polite">
+      <h2>One-time installer code</h2>
+      <p>Enter this code on the Windows till installer. It expires at {{ pairing_expires_at|date:"H:i" }} and can only be used once.</p>
+      <p class="pair-code" id="pairing-code">{{ pairing_code }}</p>
+      <div class="device-actions"><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('pairing-code').textContent.trim())">Copy code</button></div>
+    </section>
+  {% endif %}
+
+  <section class="device-panel">
+    <h2>Connect a till</h2>
+    <p>Generate a temporary pairing code, then enter it with the online server address in the till installer. The installer stores the permanent agent token in the protected Windows configuration folder; it is not shown again.</p>
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="generate_pairing_code">
+      <div class="device-actions"><button type="submit">Generate pairing code</button></div>
+    </form>
+  </section>
+
+  <h2>Connected tills</h2>
+  {% for device in devices %}
+    <section class="device-panel">
+      <h2>{{ device.name }} <span class="device-meta">({% if device.active %}active{% else %}disabled{% endif %})</span></h2>
+      <p class="device-meta">Last connection: {% if device.last_seen %}{{ device.last_seen|date:"d M Y, H:i" }}{% else %}not connected yet{% endif %}</p>
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="action" value="save_device">
+        <input type="hidden" name="device_id" value="{{ device.pk }}">
+        <div class="device-grid">
+          <label for="till-{{ device.pk }}">Till
+            <select id="till-{{ device.pk }}" name="till">
+              <option value="">Not assigned</option>
+              {% for till in tills %}<option value="{{ till.pk }}"{% if device.till_id == till.pk %} selected{% endif %}>{{ till.name }}</option>{% endfor %}
+            </select>
+          </label>
+          <label for="printer-type-{{ device.pk }}">Printer type
+            <select id="printer-type-{{ device.pk }}" name="printer_type">
+              {% for value,label in printer_types %}<option value="{{ value }}"{% if device.printer_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </label>
+          <label for="printer-name-{{ device.pk }}">Receipt printer queue
+            <select id="printer-name-{{ device.pk }}" name="printer_name">
+              <option value="">Choose an installed printer</option>
+              {% for printer in device.available_printers %}<option value="{{ printer }}"{% if device.printer_name == printer %} selected{% endif %}>{{ printer }}</option>{% endfor %}
+            </select>
+          </label>
+          <label for="scanner-mode-{{ device.pk }}">Scanner
+            <select id="scanner-mode-{{ device.pk }}" name="scanner_mode">
+              {% for value,label in scanner_modes %}<option value="{{ value }}"{% if device.scanner_mode == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </label>
+        </div>
+        <p class="device-meta">Installed printer queues:</p>
+        <ul class="device-list">{% for printer in device.available_printers %}<li>{{ printer }}</li>{% empty %}<li>No printer queues reported yet. Check that the till’s printer driver is installed and the printer agent is running.</li>{% endfor %}</ul>
+        <div class="device-actions"><button type="submit">Save device settings</button></div>
+      </form>
+    </section>
+  {% empty %}
+    <section class="device-panel"><p>No tills are paired yet.</p></section>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,16 +1,16 @@
-"""Builds every logo file the POS needs from ONE transparent, mark-only source image (packaging/winePOSlogo.png).
+"""Builds every logo file the POS needs from the transparent full logo and mark sources.
 
     python packaging/make_icons.py                 (needs Pillow; run it from the project folder)
 
 Writes
   packaging/winespos.ico, wizard_large.bmp, wizard_small.bmp     the .exe / shortcut / installer images
-  core/static/core/logo.png, logo-mark.png, receipt-logo.png     the logo on sign-in, headers and receipts
+  core/static/core/logo.png, logo-mark.png, receipt-logo.png     the full logo, mark and receipt logo
   core/static/core/favicon.ico, apple-touch-icon.png             browser tab icons
   core/static/core/icons/icon-<size>.png                         the window / taskbar icons (loaded by desktop/launcher.py)
 and copies the web files into staticfiles/core/ as well (that folder is what the server and the installer ship).
 
-Every size sits on a white tile so the logo stays solid and visible on any taskbar or wallpaper (the maroon "WINE"
-would vanish on a dark background otherwise). All sizes use the supplied standalone mark.
+Every size sits on a white tile so the logo stays visible on any taskbar or wallpaper. Small icon sizes use the
+standalone mark; larger icons and the installer use the full logo.
 """
 import io
 import shutil
@@ -21,6 +21,7 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "packaging" / "winePOSlogo.png"
+MARK_SOURCE = ROOT / "packaging" / "winePOSmark.png"
 SIZES = [16, 24, 32, 48, 64, 128, 256]
 WEB_SIZES = SIZES + [192, 512]
 SMALL = {16, 24, 32, 48}          # mark only
@@ -104,7 +105,7 @@ def write_ico(path, frames):
 def main():
     src = Image.open(SOURCE).convert("RGBA")
     full = trim(src, pad=4)
-    mark = full
+    mark = trim(Image.open(MARK_SOURCE).convert("RGBA"), pad=4)
     frames = {s: icon_frame(s, full, mark) for s in WEB_SIZES}
 
     (WEB / "icons").mkdir(parents=True, exist_ok=True)
@@ -113,7 +114,7 @@ def main():
     marked = Image.new("RGBA", (mark.width + 2 * pad, mark.height + 2 * pad), (0, 0, 0, 0))
     marked.alpha_composite(mark, (pad, pad))
     marked.save(WEB / "logo-mark.png")
-    marked.save(WEB / "receipt-logo.png")
+    full.save(WEB / "receipt-logo.png")
     for s, img in frames.items():
         img.save(WEB / "icons" / f"icon-{s}.png")
     write_ico(WEB / "favicon.ico", [frames[16], frames[32], frames[48]])

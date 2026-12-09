@@ -4,6 +4,11 @@
 Any USB or Bluetooth scanner that acts as a keyboard ("keyboard wedge", the factory default) works with no
 setup and no driver. It types the code and presses Enter.
 
+When enrolling a Windows Till PC, the installer lets you choose **USB scanner and camera**, **USB scanner only**,
+**camera scanner only**, or **no scanner**. The online POS applies that setting to the assigned till. USB keyboard
+scanners are not enumerated as named devices by the browser; they keep typing into the focused scan field. Camera
+scanning is optional and requires browser camera permission over HTTPS.
+
 * The POS keeps the cursor in the scan box. If it wandered (after a click or a closed window), the first
   character of a scan moves it back, so a scan is never lost.
 * A scanner set to end with **Tab** instead of Enter also works.

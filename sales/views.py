@@ -12,7 +12,7 @@ from django.views.decorators.http import require_GET
 from accounts import services as auth_services
 from catalog import barcodes, codes, external_lookup, services as catalog_services
 from core.http import bad, client_ip, login_required_json, post_json
-from core.models import ShopSettings
+from core.models import ReceiptAgentDevice, ShopSettings
 from tills.models import CashierShift
 
 from . import (
@@ -229,7 +229,7 @@ def _receipt_response(sale, duplicate, requested_by):
     qr = (data.get("etims") or {}).get("qr_text") or ""
     qr_svg = barcodes.qr_svg(qr) if qr else ""
     response = {"ok": True, "receipt": data, "lines": lines, "paper_mm": data["paper_mm"], "qr_svg": qr_svg}
-    target = ReceiptPrintJob.LOCAL_AGENT if printing.receipt_agent_enabled() else ReceiptPrintJob.SERVER
+    target = ReceiptPrintJob.LOCAL_AGENT if printing.receipt_agent_enabled(sale.till_id) else ReceiptPrintJob.SERVER
     if target == ReceiptPrintJob.LOCAL_AGENT or printing.configured_printer():
         job = ReceiptPrintJob.objects.create(
             sale=sale,
@@ -309,8 +309,12 @@ def pos_config(request, shift):
     except shortcuts.ShortcutError:
         keys = dict(shortcuts.DEFAULTS)         # a bad saved setting must never lock the till
     user = request.user
+    scanner_mode = (ReceiptAgentDevice.objects.filter(till=shift.till, active=True)
+                    .values_list("scanner_mode", flat=True).first()
+                    or ReceiptAgentDevice.SCANNER_USB_CAMERA)
     return JsonResponse({
         "ok": True, "shop": shop.shop_name, "till": shift.till.name, "till_number": shift.till.number,
+        "scanner_mode": scanner_mode,
         "cashier": user.display_name, "authorized_by": shift.authorized_by.display_name,
         "owner": auth_services.is_exempt(user),
         "unrestricted_selling": shift.unrestricted_selling,
@@ -340,8 +344,11 @@ def pos_page(request):
     if not till_number or not CashierShift.objects.filter(
             till__number=till_number, cashier=request.user, closed_at__isnull=True).exists():
         return redirect("/app/pos/")
+    scanner_mode = (ReceiptAgentDevice.objects.filter(till__number=till_number, active=True)
+                    .values_list("scanner_mode", flat=True).first()
+                    or ReceiptAgentDevice.SCANNER_USB_CAMERA)
     return render(request, "sales/pos.html", {"shop_name": ShopSettings.load().shop_name,
-                                              "till_number": till_number})
+                                              "till_number": till_number, "scanner_mode": scanner_mode})
 
 
 def reprint_page(request, sale_id):

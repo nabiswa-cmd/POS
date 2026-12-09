@@ -9,13 +9,17 @@ from core.models import ReceiptSettings
 from .models import ReceiptPrintJob
 
 
-def claim_receipt_print_job(*, target=ReceiptPrintJob.SERVER):
+def claim_receipt_print_job(*, target=ReceiptPrintJob.SERVER, till_id=None):
     with transaction.atomic():
         ReceiptPrintJob.objects.filter(
             status=ReceiptPrintJob.PRINTING, updated_at__lt=timezone.now() - timedelta(minutes=5)
         ).update(status=ReceiptPrintJob.QUEUED, error="Recovered after the printer worker stopped.")
-        job = (ReceiptPrintJob.objects.select_for_update()
-               .filter(status=ReceiptPrintJob.QUEUED, target=target).order_by("created_at", "id").first())
+        jobs = ReceiptPrintJob.objects.select_for_update().filter(
+            status=ReceiptPrintJob.QUEUED, target=target,
+        )
+        if till_id is not None:
+            jobs = jobs.filter(sale__till_id=till_id)
+        job = jobs.order_by("created_at", "id").first()
         if job is None:
             return None
         job.status = ReceiptPrintJob.PRINTING
@@ -89,13 +93,15 @@ def print_receipt_payload(payload, printer_name):
         painter.end()
 
 
-def finish_receipt_print_job(job_id, *, error="", target=None):
+def finish_receipt_print_job(job_id, *, error="", target=None, till_id=None):
     from django.utils import timezone
 
     status = ReceiptPrintJob.FAILED if error else ReceiptPrintJob.PRINTED
     query = ReceiptPrintJob.objects.filter(pk=job_id, status=ReceiptPrintJob.PRINTING)
     if target is not None:
         query = query.filter(target=target)
+    if till_id is not None:
+        query = query.filter(sale__till_id=till_id)
     return query.update(status=status, error=error[:1000], printed_at=None if error else timezone.now())
 
 
@@ -104,7 +110,9 @@ def configured_printer():
     return configured or os.environ.get("WINESPOS_RECEIPT_PRINTER", "").strip()
 
 
-def receipt_agent_enabled():
+def receipt_agent_enabled(till_id=None):
     from core import receipt_agent
 
+    if till_id is not None:
+        return receipt_agent.enabled_for_till(till_id)
     return receipt_agent.enabled()

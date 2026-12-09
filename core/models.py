@@ -103,6 +103,70 @@ class ReceiptSettings(SingletonModel):
         return "Receipt settings"
 
 
+class ReceiptAgentPairingCode(models.Model):
+    code_hash = models.CharField(max_length=64, unique=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="receipt_agent_pairing_codes",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "Receipt-agent pairing code"
+        verbose_name_plural = "Receipt-agent pairing codes"
+
+    def __str__(self):
+        return f"Pairing code ({self.created_at:%Y-%m-%d %H:%M})"
+
+
+class ReceiptAgentDevice(models.Model):
+    PRINTER_RECEIPT = "RECEIPT"
+    PRINTER_LABEL = "LABEL"
+    PRINTER_OFFICE = "OFFICE"
+    PRINTER_TYPES = [
+        (PRINTER_RECEIPT, "Receipt printer"),
+        (PRINTER_LABEL, "Label printer"),
+        (PRINTER_OFFICE, "Office printer"),
+    ]
+
+    SCANNER_USB_CAMERA = "USB_CAMERA"
+    SCANNER_USB_ONLY = "USB_ONLY"
+    SCANNER_CAMERA_ONLY = "CAMERA_ONLY"
+    SCANNER_NONE = "NONE"
+    SCANNER_MODES = [
+        (SCANNER_USB_CAMERA, "USB scanner and camera"),
+        (SCANNER_USB_ONLY, "USB scanner only"),
+        (SCANNER_CAMERA_ONLY, "Camera scanner only"),
+        (SCANNER_NONE, "No scanner"),
+    ]
+
+    name = models.CharField(max_length=120)
+    till = models.OneToOneField(
+        "tills.Till", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="receipt_agent_device",
+    )
+    token_hash = models.CharField(max_length=64, unique=True, editable=False)
+    available_printers = models.JSONField(default=list, blank=True)
+    printer_type = models.CharField(max_length=8, choices=PRINTER_TYPES, default=PRINTER_RECEIPT)
+    printer_name = models.CharField(max_length=120, blank=True)
+    scanner_mode = models.CharField(max_length=16, choices=SCANNER_MODES, default=SCANNER_USB_CAMERA)
+    active = models.BooleanField(default=True)
+    last_seen = models.DateTimeField(null=True, blank=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name", "id"]
+        verbose_name = "Connected till device"
+        verbose_name_plural = "Connected till devices"
+
+    def __str__(self):
+        return self.name
+
+
 class IntegrationConfiguration(SingletonModel):
     SOURCE_ENV = "ENV"
     SOURCE_DATABASE = "DATABASE"

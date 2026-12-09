@@ -33,12 +33,14 @@ def post(server_url, token, path, payload):
     return data
 
 
-def claim(server_url, token):
-    result = post(server_url, token, "/api/receipt-agent/claim/", {})
+def claim(server_url, token, printers=None):
+    result = post(server_url, token, "/api/receipt-agent/claim/", {"printers": printers or []})
     job = result.get("job")
     if job is not None and (not isinstance(job, dict) or not isinstance(job.get("id"), int)
                             or not isinstance(job.get("payload"), dict)):
         raise ReceiptAgentError("Receipt server returned an invalid print job.")
+    if job is not None and "printer_name" in job and not isinstance(job["printer_name"], str):
+        raise ReceiptAgentError("Receipt server returned an invalid printer selection.")
     return job
 
 

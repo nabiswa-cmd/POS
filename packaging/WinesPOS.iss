@@ -57,7 +57,81 @@ var
   AccountPage: TInputQueryWizardPage;
   TillPage: TInputQueryWizardPage;
   PrinterPage: TInputQueryWizardPage;
+  DevicePage: TWizardPage;
+  PrinterTypeCombo: TNewComboBox;
+  PrinterNameCombo: TNewComboBox;
+  ScannerModeCombo: TNewComboBox;
   SyncPage: TInputQueryWizardPage;
+
+procedure AddCombo(AParent: TWinControl; ACaption: String; ATop: Integer; var ACombo: TNewComboBox);
+var
+  LabelControl: TNewStaticText;
+begin
+  LabelControl := TNewStaticText.Create(WizardForm);
+  LabelControl.Parent := AParent;
+  LabelControl.Left := 0;
+  LabelControl.Top := ScaleY(ATop);
+  LabelControl.Width := AParent.ClientWidth;
+  LabelControl.Caption := ACaption;
+
+  ACombo := TNewComboBox.Create(WizardForm);
+  ACombo.Parent := AParent;
+  ACombo.Left := 0;
+  ACombo.Top := ScaleY(ATop + 20);
+  ACombo.Width := AParent.ClientWidth;
+  ACombo.Height := ScaleY(25);
+  ACombo.Style := csDropDownList;
+end;
+
+procedure LoadPrinterNames;
+var
+  PrinterFile, PowerShell, Arguments: String;
+  Code, I: Integer;
+  Names: TArrayOfString;
+begin
+  PrinterFile := ExpandConstant('{tmp}\winespos-printers.txt');
+  DeleteFile(PrinterFile);
+  PowerShell := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+  Arguments := '-NoProfile -Command "$p=Get-Printer -ErrorAction SilentlyContinue; ' +
+    'if (!$p) {$p=Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue}; ' +
+    '$p | ForEach-Object {$_.Name} | Set-Content -LiteralPath ''' + PrinterFile + ''' -Encoding UTF8"';
+  if Exec(PowerShell, Arguments, '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) and LoadStringsFromFile(PrinterFile, Names) then
+  begin
+    for I := 0 to GetArrayLength(Names) - 1 do
+      if Trim(Names[I]) <> '' then
+        PrinterNameCombo.Items.Add(Trim(Names[I]));
+  end;
+  DeleteFile(PrinterFile);
+end;
+
+function SelectedPrinterType: String;
+begin
+  case PrinterTypeCombo.ItemIndex of
+    1: Result := 'LABEL';
+    2: Result := 'OFFICE';
+  else
+    Result := 'RECEIPT';
+  end;
+end;
+
+function SelectedScannerMode: String;
+begin
+  case ScannerModeCombo.ItemIndex of
+    1: Result := 'USB_ONLY';
+    2: Result := 'CAMERA_ONLY';
+    3: Result := 'NONE';
+  else
+    Result := 'USB_CAMERA';
+  end;
+end;
+
+function SelectedPrinterName: String;
+begin
+  if PrinterNameCombo.ItemIndex >= 0 then
+    Result := PrinterNameCombo.Items[PrinterNameCombo.ItemIndex]
+  else
+    Result := '';
+end;
 
 function IsServer: Boolean;
 begin
@@ -89,10 +163,27 @@ begin
   TillPage.Add('Server address:', False);
   TillPage.Values[0] := 'http://';
 
-  PrinterPage := CreateInputQueryPage(TillPage.ID, 'Shared receipt printer (optional)', 'Till PC',
-    'Only fill this in if this PC will host the shared USB/Bluetooth receipt printer for a VPS POS.');
-  PrinterPage.Add('One-time receipt-agent token from the VPS manager (leave blank for a normal till):', True);
-  PrinterPage.Add('Exact local Windows printer name (required with a token):', False);
+  PrinterPage := CreateInputQueryPage(TillPage.ID, 'Pair this till (optional)', 'Till PC',
+    'For online printing, first generate a one-time pairing code in Manager > Printers & scanners. Leave blank to pair later.');
+  PrinterPage.Add('One-time pairing code:', True);
+
+  DevicePage := CreateCustomPage(PrinterPage.ID, 'Connected devices',
+    'Choose the local printer and scanner mode. USB barcode scanners act as keyboard devices and are not listed as Windows printers.');
+  AddCombo(DevicePage.Surface, 'Printer type:', 8, PrinterTypeCombo);
+  PrinterTypeCombo.Items.Add('Receipt printer');
+  PrinterTypeCombo.Items.Add('Label printer');
+  PrinterTypeCombo.Items.Add('Office printer');
+  PrinterTypeCombo.ItemIndex := 0;
+
+  AddCombo(DevicePage.Surface, 'Installed Windows printer queue (optional):', 76, PrinterNameCombo);
+  LoadPrinterNames;
+
+  AddCombo(DevicePage.Surface, 'Barcode scanner:', 144, ScannerModeCombo);
+  ScannerModeCombo.Items.Add('USB scanner and camera');
+  ScannerModeCombo.Items.Add('USB scanner only');
+  ScannerModeCombo.Items.Add('Camera scanner only');
+  ScannerModeCombo.Items.Add('No scanner');
+  ScannerModeCombo.ItemIndex := 0;
 
   SyncPage := CreateInputQueryPage(AccountPage.ID, 'Online server (optional)', 'Server PC',
     'Leave both empty for a fresh shop. If filled, the online backup replaces the active local shop data after validation. ' +
@@ -111,6 +202,8 @@ begin
   if PageID = TillPage.ID then
     Result := IsServer;
   if PageID = PrinterPage.ID then
+    Result := IsServer;
+  if PageID = DevicePage.ID then
     Result := IsServer;
 end;
 
@@ -211,23 +304,27 @@ begin
   end;
   if CurPageID = PrinterPage.ID then
   begin
-    if ((Trim(PrinterPage.Values[0]) = '') <> (Trim(PrinterPage.Values[1]) = '')) then
-    begin
-      MsgBox('Enter both the receipt-agent token and printer name, or leave both empty.', mbError, MB_OK);
-      Result := False;
-    end
-    else if Trim(PrinterPage.Values[0]) <> '' then
+    if Trim(PrinterPage.Values[0]) <> '' then
     begin
       if Pos('https://', Lowercase(Trim(TillPage.Values[0]))) <> 1 then
       begin
         MsgBox('The receipt-agent host requires the VPS https:// address.', mbError, MB_OK);
         Result := False;
       end
-      else if Length(Trim(PrinterPage.Values[0])) < 32 then
+      else if Length(Trim(PrinterPage.Values[0])) <> 12 then
       begin
-        MsgBox('The receipt-agent token is too short. Generate a new token on the VPS.', mbError, MB_OK);
+        MsgBox('The pairing code must be 12 characters. Generate a new code in Manager > Printers & scanners.', mbError, MB_OK);
         Result := False;
       end;
+    end;
+  end;
+  if CurPageID = DevicePage.ID then
+  begin
+    if (Trim(PrinterPage.Values[0]) = '') and
+       ((SelectedPrinterName <> '') or (PrinterTypeCombo.ItemIndex <> 0) or (ScannerModeCombo.ItemIndex <> 0)) then
+    begin
+      MsgBox('Enter a one-time pairing code to save these device settings to the online POS, or restore the default selections.', mbError, MB_OK);
+      Result := False;
     end;
   end;
 end;
@@ -255,7 +352,8 @@ begin
   end
   else
   begin
-    SaveStringToFile(SecretsPath, Trim(PrinterPage.Values[0]) + #13#10 + Trim(PrinterPage.Values[1]) + #13#10, False);
+    SaveStringToFile(SecretsPath, Trim(PrinterPage.Values[0]) + #13#10 + SelectedPrinterType + #13#10 +
+      SelectedPrinterName + #13#10 + SelectedScannerMode + #13#10, False);
     Args := Args + ' -Role till -ServerUrl "' + Trim(TillPage.Values[0]) + '" -SecretsFile "' + SecretsPath + '"';
   end;
   if (not Exec('powershell.exe', Args, '', SW_HIDE, ewWaitUntilTerminated, Code)) or (Code <> 0) then

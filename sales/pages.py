@@ -6,7 +6,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 
 from core import shortcuts
 from core.decorators import perm_required
-from core.models import ShopSettings
+from core.models import ReceiptAgentDevice, ShopSettings
 from tills.models import CashierShift, Till
 
 from . import receipt
@@ -26,8 +26,12 @@ def sell_page(request):
         return redirect("/app/pos/")
     shop = ShopSettings.load()
     keymap = shortcuts.effective(shop.pos_shortcuts)    # a bad setting falls back to the defaults
+    scanner_mode = (ReceiptAgentDevice.objects.filter(till=shift.till, active=True)
+                    .values_list("scanner_mode", flat=True).first()
+                    or ReceiptAgentDevice.SCANNER_USB_CAMERA)
     return render(request, "sales/sell.html", {
         "shop_name": shop.shop_name, "till": shift.till, "cashier": user.display_name,
+        "scanner_mode": scanner_mode,
         "authorized_by": shift.authorized_by.display_name, "keymap": keymap,
         "key_labels": [(keymap[a], shortcuts.LABELS[a]) for a in shortcuts.DEFAULTS],
         "caps": {"hold": user.can("sales.hold"), "pay": user.can("payments.accept"),

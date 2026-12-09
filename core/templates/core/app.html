@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="{% static 'core/apple-touch-icon.png' %}">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#231f1e">
-<link rel="stylesheet" href="{% static 'core/theme.css' %}?v=20261204">
+<link rel="stylesheet" href="{% static 'core/theme.css' %}?v=20261209-1">
 <link rel="stylesheet" href="{% static 'core/premium.css' %}?v=k8-1">
 <script src="{% static 'core/theme.js' %}"></script>
 <link rel="stylesheet" href="{% static 'core/posloader.css' %}?v=20261202">
@@ -70,7 +70,7 @@
 <body class="auth">
 <main class="auth">
   <button type="button" class="theme-toggle floating" data-theme-toggle aria-label="Switch to light mode" title="Switch to light mode"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg></button>
-  <div class="auth-logo"><img src="{% static 'core/logo-mark.png' %}?v=20261201" alt="POS logo"></div>
+  <div class="auth-logo"><img src="{% static 'core/logo-mark.png' %}?v=20261209-1" alt="K8 Systems"></div>
   <h1>{{ area_title }}</h1>
   <p class="shop">{{ shop_name }}</p>
   {% if mode == "pos" %}<a id="local-fallback-link" class="btn ghost" href="/offline/" hidden>Local connection options</a>{% endif %}

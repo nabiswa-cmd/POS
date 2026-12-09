@@ -9,7 +9,7 @@ param(
     [string]$ServerUrl = "",
     [string]$ShopName = "",
     [string]$ManagerUser = "",
-    [string]$SecretsFile = "",     # a temp file the installer wrote: line 1 manager password, line 2 PostgreSQL admin password, line 3 sync token
+    [string]$SecretsFile = "",     # temporary installer secrets; contents depend on the selected PC role
     [string]$RemoteHost = "",      # optional override of the remote-access address; default: pos.example.com -> shop.example.com
     [string]$SyncUrl = ""          # optional: the online server, e.g. https://pos.devs.surf. With the token it connects this PC automatically.
 )
@@ -25,8 +25,10 @@ $ClientEnvFile = Join-Path $Cfg "winespos-client.env"
 $env:WINESPOS_ENV_FILE = $EnvFile
 $PgAdminFile = Join-Path $Cfg "postgres-admin.txt"
 $PrinterAgentConfig = Join-Path $Cfg "receipt-printer-agent.json"
-$PrinterAgentToken = ""
+$PrinterPairingCode = ""
+$PrinterType = "RECEIPT"
 $PrinterName = ""
+$ScannerMode = "USB_CAMERA"
 
 function Step($text) { Write-Host "`n== $text" }
 function Run($exe, [string[]]$arguments) {
@@ -81,8 +83,10 @@ try {
     if ($SecretsFile -and (Test-Path $SecretsFile)) {
         $lines = Get-Content $SecretsFile
         if ($Role -eq "till") {
-            if ($lines.Count -ge 1) { $PrinterAgentToken = $lines[0].Trim() }
-            if ($lines.Count -ge 2) { $PrinterName = $lines[1].Trim() }
+            if ($lines.Count -ge 1) { $PrinterPairingCode = $lines[0].Trim() }
+            if ($lines.Count -ge 2) { $PrinterType = $lines[1].Trim() }
+            if ($lines.Count -ge 3) { $PrinterName = $lines[2].Trim() }
+            if ($lines.Count -ge 4) { $ScannerMode = $lines[3].Trim() }
         } else {
             if ($lines.Count -ge 1) { $managerPw = $lines[0] }
             if ($lines.Count -ge 2) { $pgAdminPw = $lines[1] }
@@ -96,16 +100,17 @@ try {
         Run $Admin @("configure", "--role", "till", "--server-url", $ServerUrl)
         Lock-File $EnvFile $true          # holds only the server address, so cashiers may read it
         Lock-File $ClientEnvFile $true
-        Stop-ScheduledTask -TaskName "WinesPOS Printer Agent" -ErrorAction SilentlyContinue
-        Unregister-ScheduledTask -TaskName "WinesPOS Printer Agent" -Confirm:$false -ErrorAction SilentlyContinue
-        if (Test-Path $PrinterAgentConfig) { Remove-Item $PrinterAgentConfig -Force }
-        if ($PrinterAgentToken) {
-            if (-not $PrinterName) { throw "A receipt printer name is required when the printer-agent token is supplied." }
+        if ($PrinterPairingCode) {
             if ($ServerUrl -notmatch '^https://') { throw "The receipt printer agent requires the VPS https:// address." }
-            $agentConfig = @{ server_url = $ServerUrl.TrimEnd("/"); token = $PrinterAgentToken; printer_name = $PrinterName }
-            New-Item -ItemType File -Path $PrinterAgentConfig -Force | Out-Null
+            $env:WINESPOS_AGENT_PAIRING_CODE = $PrinterPairingCode
+            $pairArgs = @("pair-agent", "--server-url", $ServerUrl, "--name", $env:COMPUTERNAME,
+                "--printer-type", $PrinterType, "--scanner-mode", $ScannerMode, "--config-file", $PrinterAgentConfig)
+            if ($PrinterName) { $pairArgs += @("--printer-name", $PrinterName) }
+            try { Run $Admin $pairArgs }
+            finally { Remove-Item Env:\WINESPOS_AGENT_PAIRING_CODE -ErrorAction SilentlyContinue }
+            Stop-ScheduledTask -TaskName "WinesPOS Printer Agent" -ErrorAction SilentlyContinue
+            Unregister-ScheduledTask -TaskName "WinesPOS Printer Agent" -Confirm:$false -ErrorAction SilentlyContinue
             Lock-File $PrinterAgentConfig $false
-            $agentConfig | ConvertTo-Json -Compress | Set-Content -Path $PrinterAgentConfig -Encoding UTF8
             $agentAccount = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
             $agentAction = New-ScheduledTaskAction -Execute $Admin `
                 -Argument "manage print_receipts --remote-config `"$PrinterAgentConfig`" --loop" -WorkingDirectory $AppDir

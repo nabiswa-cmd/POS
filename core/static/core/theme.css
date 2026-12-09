@@ -115,6 +115,48 @@ button.danger:hover { color: #ffffff; background: #c62828; border-color: #c62828
 .sidebar a.nav { color: #f1ead6; }
 th { color: #f1ead6; background: #231f1e; }
 tbody tr:nth-child(even) { background: var(--glass-hi); }
+table {
+    display: block;
+    width: max-content;
+    min-width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+th,
+td {
+    padding: 8px 10px;
+    vertical-align: middle;
+}
+th { white-space: nowrap; }
+input,
+select,
+textarea,
+button {
+    max-width: 100%;
+}
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+    min-height: 40px;
+}
+body.has-shell main input:not([type="checkbox"]):not([type="radio"]),
+body.has-shell main select,
+body.has-shell main textarea {
+    max-width: 100%;
+    min-height: 40px;
+    padding: 8px 11px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text);
+}
+body.has-shell main input[type="checkbox"],
+body.has-shell main input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--btn);
+}
 h1,
 .hero .big,
 .kpi .val { font-family: "Minion Pro", "Palatino Linotype", Georgia, serif; }

@@ -67,13 +67,14 @@ class Command(BaseCommand):
         )
         handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
         logger.addHandler(handler)
+        from PySide6.QtPrintSupport import QPrinterInfo
         from PySide6.QtWidgets import QApplication
 
         app = QApplication.instance() or QApplication(["WinesPOS local receipt agent"])
         logger.info("Receipt agent started for %s", config["server_url"])
         while True:
             try:
-                job = claim(config["server_url"], config["token"])
+                job = claim(config["server_url"], config["token"], QPrinterInfo.availablePrinterNames())
             except ReceiptAgentError as exc:
                 logger.error("%s", exc)
                 self.stderr.write(self.style.ERROR(str(exc)))
@@ -89,8 +90,9 @@ class Command(BaseCommand):
                 continue
 
             error = ""
+            printer_name = job.get("printer_name") or config["printer_name"]
             try:
-                printing.print_receipt_payload(job["payload"], config["printer_name"])
+                printing.print_receipt_payload(job["payload"], printer_name)
             except (OSError, RuntimeError, ValueError) as exc:
                 error = str(exc) or exc.__class__.__name__
             try:
@@ -104,9 +106,9 @@ class Command(BaseCommand):
                     logger.error("Receipt job %s failed: %s", job["id"], error)
                     self.stderr.write(self.style.ERROR(f"Receipt job {job['id']} failed: {error}"))
                 else:
-                    logger.info("Receipt job %s printed on '%s'.", job["id"], config["printer_name"])
+                    logger.info("Receipt job %s printed on '%s'.", job["id"], printer_name)
                     self.stdout.write(self.style.SUCCESS(
-                        f"Receipt job {job['id']} printed on '{config['printer_name']}'."))
+                        f"Receipt job {job['id']} printed on '{printer_name}'."))
 
             if not loop:
                 handler.close()
@@ -126,12 +128,22 @@ class Command(BaseCommand):
         server_url = config.get("server_url")
         token = config.get("token")
         printer_name = config.get("printer_name")
+        device_id = config.get("device_id")
         parsed_url = urlparse(server_url) if isinstance(server_url, str) else None
         if (parsed_url is None or parsed_url.scheme != "https" or not parsed_url.hostname or parsed_url.username
                 or parsed_url.password or parsed_url.query or parsed_url.fragment):
             raise CommandError("Printer-agent server_url must be a valid https:// address without credentials or query.")
         if not isinstance(token, str) or len(token) < 32 or token != token.strip():
             raise CommandError("Printer-agent token is missing or invalid.")
-        if not isinstance(printer_name, str) or not printer_name.strip():
+        if not isinstance(printer_name, str):
+            raise CommandError("Printer-agent printer_name must be text.")
+        if not printer_name.strip() and not isinstance(device_id, int):
             raise CommandError("Printer-agent printer_name is required.")
-        return {"server_url": server_url.rstrip("/"), "token": token, "printer_name": printer_name.strip()}
+        if isinstance(device_id, bool) or (device_id is not None and (not isinstance(device_id, int) or device_id < 1)):
+            raise CommandError("Printer-agent device_id is invalid.")
+        return {
+            "server_url": server_url.rstrip("/"),
+            "token": token,
+            "printer_name": printer_name.strip(),
+            "device_id": device_id,
+        }
