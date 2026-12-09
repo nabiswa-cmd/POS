@@ -4,10 +4,10 @@
 {% include "core/_report_tabs.html" %}
 <h1>Charts</h1>
 
-<form method="get" class="charts-filter" aria-label="Filter charts by date">
+<form method="get" class="filter-form filter-form--dates charts-filter" aria-label="Filter charts by date">
   <div><label for="f-from">From</label><input id="f-from" type="date" name="from" value="{{ day_from|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
   <div><label for="f-to">To</label><input id="f-to" type="date" name="to" value="{{ day_to|date:'Y-m-d' }}" min="{{ day_from|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
-  <div class="charts-filter-submit"><button type="submit">Apply dates</button></div>
+  <div class="filter-actions charts-filter-submit"><button type="submit">Apply dates</button></div>
 </form>
 <nav class="period-presets" aria-label="Quick date ranges">
   <span>Quick ranges</span>

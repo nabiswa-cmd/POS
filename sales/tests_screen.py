@@ -76,9 +76,17 @@ class SellPageTests(ScreenCase):
     def test_quick_sell_tab_has_live_search_products_and_shared_sale_controls(self):
         html = self.c.get("/pos/sell/").content.decode()
         for marker in ('id="quick-tab"', 'id="quick-search"', 'id="quick-products"',
-                       'id="quick-cart-host"', 'id="quick-more"', 'data-act="payment"'):
+                       'id="quick-cart-host"', 'id="quick-more"', 'id="quick-resize"',
+                       'role="separator"', 'data-act="payment"'):
             self.assertIn(marker, html)
         self.assertIn("function queryQuick(reset, done)", html)
+        self.assertIn('addEventListener("pointerdown"', html)
+        self.assertIn('addEventListener("keydown"', html)
+        self.assertIn("function setQuickSizeFromPointer(y)", html)
+        self.assertIn("var(--quick-cart-size,40%)", html)
+        self.assertIn("var(--quick-products-height,46vh)", html)
+        self.assertIn('"pos-quick-product-share"', html)
+        self.assertIn('"pos-quick-products-vh"', html)
         self.assertIn('"/api/catalog/search/?q="', html)
         self.assertIn('class="su-options"', html)
         self.assertIn('data-su-unit=', html)
@@ -94,9 +102,19 @@ class SellPageTests(ScreenCase):
     def test_tablet_pos_shows_touch_actions_and_browses_products_without_typing(self):
         html = self.c.get("/pos/sell/").content.decode()
         self.assertIn("@media (max-width:1200px)", html)
+        self.assertIn("body.pos{height:auto;min-height:100vh;overflow:auto}", html)
+        self.assertIn(".bar{order:-2;justify-content:flex-start;position:static}", html)
         self.assertIn('var browseMode = window.matchMedia', html)
         self.assertIn('if (browseMode) query(true);', html)
         self.assertIn('&browse=1', html)
+
+    def test_report_pages_use_shared_responsive_date_filters(self):
+        manager = self.other_client(self.manager)
+        for path in ("/manage/sales-report/", "/manage/reports/", "/manage/charts/"):
+            with self.subTest(path=path):
+                response = manager.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'class="filter-form filter-form--dates')
 
     def test_payment_methods_are_tappable_and_keep_desktop_number_shortcuts(self):
         html = self.c.get("/pos/sell/").content.decode()

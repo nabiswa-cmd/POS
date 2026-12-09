@@ -1,5 +1,5 @@
 /* =====================================================================
-   POS loader: animated shield, cart and arrow. Pair with posloader.css.
+   POS loader: animated K8 figure-eight mark. Pair with posloader.css.
 
    Full-screen overlay (same API as before):
      PosLoader.show(message, subtext)   show the overlay
@@ -19,7 +19,7 @@
    ===================================================================== */
 var PosLoader = (function () {
     'use strict';
-    var uid = 0, overlay, stageHost, msgEl, subEl, count = 0, shownAt = 0, hideTimer = null, lastFocus = null;
+    var overlay, stageHost, msgEl, subEl, count = 0, shownAt = 0, hideTimer = null, lastFocus = null;
     var config = {
         minOverlay: 1800,                                   // overlay stays at least this long once shown
         minButton: 700,                                     // button mark stays at least this long once shown
@@ -29,18 +29,12 @@ var PosLoader = (function () {
 
     /* ---------------- animated logo (overlay and buttons) ---------------- */
     function markup() {
-        var id = ++uid;
-        return '<div class="pl-stage" aria-hidden="true"><svg class="pl-svg" viewBox="0 0 190 140" xmlns="http://www.w3.org/2000/svg">' +
-            '<defs><linearGradient id="pl-silver-' + id + '" x1="0%" y1="100%" x2="100%" y2="0%">' +
-            '<stop offset="0%" stop-color="#aeb6c4"/><stop offset="50%" stop-color="#f4f6fa"/><stop offset="100%" stop-color="#cbd2df"/></linearGradient>' +
-            '<linearGradient id="pl-copper-' + id + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
-            '<stop offset="0%" stop-color="#e5ae86"/><stop offset="100%" stop-color="#b57146"/></linearGradient></defs>' +
-            '<path class="pl-shield" d="M95 16c27 0 47 18 49 46l14-6-16 28c-6 24-24 38-47 43-23-5-41-19-47-43-4-20 6-48 26-61 7-5 14-7 21-7z"/>' +
-            '<path class="pl-cart" style="stroke:url(#pl-copper-' + id + ')" d="M24 44h16l16 48h62l10-26H72"/>' +
-            '<circle class="pl-wheel-left" cx="74" cy="103" r="8"/><circle class="pl-wheel-right" cx="109" cy="103" r="7"/>' +
-            '<path class="pl-p-mark" style="stroke:url(#pl-silver-' + id + ')" d="M78 76V44h25c8 0 12 5 12 11s-4 11-12 11H78"/>' +
-            '<path class="pl-arrow" style="fill:url(#pl-silver-' + id + ')" d="m42 118 44-44 12 12 40-42-14-8 38-12-10 38-10-10-44 46-12-12-34 36z"/>' +
-            '<polygon class="pl-shine" points="136,22 139,31 148,34 139,37 136,46 133,37 124,34 133,31"/>' +
+        return '<div class="pl-stage" aria-hidden="true"><svg class="pl-svg" viewBox="0 0 190 210" xmlns="http://www.w3.org/2000/svg">' +
+            '<path class="pl-guide" d="M136 62C134 36 114 24 92 24 66 24 52 42 52 64c0 20 16 32 34 40-20 8-36 22-36 44 0 24 18 38 44 38 22 0 40-12 44-36"/>' +
+            '<path class="pl-loop" d="M136 62C134 36 114 24 92 24 66 24 52 42 52 64c0 20 16 32 34 40-20 8-36 22-36 44 0 24 18 38 44 38 22 0 40-12 44-36"/>' +
+            '<rect class="pl-stem" x="88" y="56" width="14" height="96"/>' +
+            '<line class="pl-arm-top" x1="98" y1="102" x2="148" y2="62"/>' +
+            '<line class="pl-arm-bottom" x1="98" y1="106" x2="152" y2="154"/>' +
             '</svg></div>';
     }
 
@@ -118,11 +112,10 @@ var PosLoader = (function () {
     }
 
     /* ---------------- compact logo inside a busy button ---------------- */
-    var MINI = '<svg viewBox="0 0 190 140" aria-hidden="true">' +
-        '<path d="M95 16c27 0 47 18 49 46l14-6-16 28c-6 24-24 38-47 43-23-5-41-19-47-43-4-20 6-48 26-61 7-5 14-7 21-7z" fill="var(--pl-navy)" stroke="var(--pl-gold)" stroke-width="4"/>' +
-        '<path d="M24 44h16l16 48h62l10-26H72" fill="none" stroke="var(--pl-copper)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>' +
-        '<circle cx="74" cy="103" r="8" fill="var(--pl-silver)" stroke="var(--pl-gold)" stroke-width="2"/><circle cx="109" cy="103" r="7" fill="var(--pl-gold)"/>' +
-        '<path d="m42 118 44-44 12 12 40-42-14-8 38-12-10 38-10-10-44 46-12-12-34 36z" fill="var(--pl-silver)" stroke="var(--pl-navy)" stroke-width="3" stroke-linejoin="round"/></svg>';
+    var MINI = '<svg viewBox="0 0 190 210" aria-hidden="true">' +
+        '<path d="M136 62C134 36 114 24 92 24 66 24 52 42 52 64c0 20 16 32 34 40-20 8-36 22-36 44 0 24 18 38 44 38 22 0 40-12 44-36" fill="none" stroke="var(--btn-fg,#fff)" stroke-width="10" stroke-linecap="round"/>' +
+        '<rect x="88" y="56" width="14" height="96" fill="var(--btn-fg,#fff)"/>' +
+        '<path d="M98 102 148 62M98 106l54 48" fill="none" stroke="var(--btn-fg,#fff)" stroke-width="10" stroke-linecap="square"/></svg>';
 
     function mount(btn, st) {
         var cs = getComputedStyle(btn), size, w = btn.clientWidth, h = btn.clientHeight;

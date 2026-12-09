@@ -1,5 +1,5 @@
 /* Glass skin for the Django admin (managers only). Square corners. */
-@import url("theme.css?v=20261204");
+@import url("theme.css?v=20261209-2");
 :root,html[data-theme]{--primary:var(--wine);--secondary:#171717;--accent:var(--muted);--primary-fg:#fff;
   --body-fg:var(--text);--body-bg:transparent;--body-quiet-color:var(--muted);--header-color:var(--text);--header-branding-color:var(--text);
   --header-bg:var(--glass);--header-link-color:var(--text);--breadcrumbs-fg:var(--muted);--breadcrumbs-link-fg:var(--text);--breadcrumbs-bg:var(--th);
@@ -15,7 +15,7 @@ body{font-family:var(--sans)}
 .module h2,.module caption,.inline-group h2{background:var(--th);color:var(--text);border:0;text-transform:none;letter-spacing:.04em;padding-left:12px}
 thead th{background:var(--th)}
 input[type=text],input[type=password],input[type=number],input[type=email],input[type=search],select,textarea{background:var(--glass-field);color:var(--text);border:1px solid var(--line)}
-.button,input[type=submit],input[type=button],.submit-row input,a.button{border-radius:0}
+.button,input[type=submit],input[type=button],.submit-row input,a.button{border:0;border-radius:6px;box-shadow:none}
 #footer{display:none}
 #nav-sidebar .admin-nav-mode{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:40px;margin:4px 0 8px;padding:8px 10px;
   color:var(--text);background:var(--ghost);border:1px solid var(--line-strong);text-align:left;text-transform:none;letter-spacing:0}

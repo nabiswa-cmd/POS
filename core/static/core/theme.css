@@ -157,6 +157,144 @@ body.has-shell main input[type="radio"] {
     height: 18px;
     accent-color: var(--btn);
 }
+body.has-shell main button:not(.ghost):not(.danger):not(.btn-action),
+body.has-shell main a.btn:not(.ghost):not(.danger):not(.btn-action) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--btn);
+    color: var(--btn-fg);
+    font: 600 13px var(--sans, system-ui, sans-serif);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .15s, transform .08s;
+}
+body.has-shell main button:not(.ghost):not(.danger):not(.btn-action):hover,
+body.has-shell main a.btn:not(.ghost):not(.danger):not(.btn-action):hover {
+    background: var(--btn-hi);
+}
+body.has-shell main button.ghost,
+body.has-shell main a.btn.ghost {
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+}
+body.has-shell main button.ghost:hover,
+body.has-shell main a.btn.ghost:hover {
+    background: var(--hover);
+}
+body.has-shell main button:focus-visible,
+body.has-shell main a.btn:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+body.has-shell main .filter-form {
+    display: grid;
+    align-items: end;
+    gap: 12px;
+    margin: 0 0 14px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+}
+body.has-shell main .filter-form > div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+body.has-shell main .filter-form > div > label {
+    display: block;
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+body.has-shell main .filter-form input:not([type="checkbox"]),
+body.has-shell main .filter-form select {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+}
+body.has-shell main .filter-form--products {
+    grid-template-columns: minmax(220px, 2fr) minmax(135px, 1fr) minmax(120px, 1fr) auto auto;
+}
+body.has-shell main .filter-form--dates {
+    grid-template-columns: repeat(2, minmax(150px, 220px)) auto;
+}
+body.has-shell main .filter-toggle {
+    display: flex;
+    align-items: center;
+    align-self: end;
+    gap: 8px;
+    min-height: 40px;
+    margin: 0;
+    color: var(--text);
+    font-size: 14px;
+    white-space: nowrap;
+}
+body.has-shell main .filter-toggle input[type="checkbox"] {
+    flex: 0 0 auto;
+    margin: 0;
+}
+body.has-shell main .filter-actions {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+body.has-shell main .filter-actions > * {
+    margin: 0;
+}
+.report-presets {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 14px;
+}
+
+@media (max-width: 850px) {
+    body.has-shell main .filter-form--products {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    body.has-shell main .filter-form--products .filter-search {
+        grid-column: 1 / -1;
+    }
+    body.has-shell main .filter-form--dates {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    body.has-shell main .filter-form--dates .filter-actions {
+        grid-column: 1 / -1;
+    }
+}
+@media (max-width: 520px) {
+    body.has-shell main .filter-form {
+        gap: 10px;
+        padding: 12px;
+    }
+    body.has-shell main .filter-form--products,
+    body.has-shell main .filter-form--dates {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    body.has-shell main .filter-form--products .filter-search,
+    body.has-shell main .filter-form--dates .filter-actions {
+        grid-column: auto;
+    }
+    body.has-shell main .filter-form--products .filter-actions > *,
+    body.has-shell main .filter-form--dates .filter-actions > * {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+}
 h1,
 .hero .big,
 .kpi .val { font-family: "Minion Pro", "Palatino Linotype", Georgia, serif; }

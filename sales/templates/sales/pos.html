@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sales | {{ shop_name }}</title>
-<link rel="icon" href="{% static 'core/favicon.ico' %}" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="{% static 'core/icons/icon-32.png' %}">
-<link rel="apple-touch-icon" href="{% static 'core/apple-touch-icon.png' %}">
+<link rel="icon" href="{% static 'core/favicon.ico' %}?v=20261209-2" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="{% static 'core/icons/icon-32.png' %}?v=20261209-2">
+<link rel="apple-touch-icon" href="{% static 'core/apple-touch-icon.png' %}?v=20261209-2">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="{% static 'core/camscan.css' %}?v=20261209-1">
 <meta name="theme-color" content="#231f1e">
@@ -16,8 +16,8 @@
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-theme-toggle]");if(!b)return;
 var n=d.getAttribute("data-theme")==="light"?"dark":"light";d.setAttribute("data-theme",n);try{localStorage.setItem("pos-theme",n);}catch(x){}});})();
 </script>
-<link rel="stylesheet" href="{% static 'core/posloader.css' %}?v=20261202">
-<script src="{% static 'core/posloader.js' %}?v=20261203"></script>
+<link rel="stylesheet" href="{% static 'core/posloader.css' %}?v=20261209-2">
+<script src="{% static 'core/posloader.js' %}?v=20261209-2"></script>
 <script src="{% static 'core/camscan.js' %}?v=20261209-1"></script>
 <script src="{% static 'core/pwa.js' %}" defer></script>
 <script>PosLoader.watch({ overlayDelay: 900 });</script>
@@ -105,8 +105,15 @@ td small{display:block;margin-top:1px;font-size:11px;font-weight:400;color:var(-
 .qp-name{font-weight:700;line-height:1.25;font-size:13px}.qp-meta{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--muted)}.qp-price{color:var(--blue);font-weight:800}
 #quick-more{all:unset;box-sizing:border-box;align-self:center;height:40px;padding:0 22px;border-radius:3px;background:var(--btn);color:var(--text);cursor:pointer}
 #quick-cart-host{display:none}
-.quick-mode #quick-cart-host{display:flex;flex-direction:column;flex:0 0 40%;min-height:150px;border-top:2px solid var(--blue)}
+.quick-mode #quick-cart-host{display:flex;flex-direction:column;flex:0 0 var(--quick-cart-size,40%);min-height:150px;border-top:2px solid var(--blue)}
 .quick-cart-label{padding:3px 12px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:var(--panel)}
+#quick-resize{display:none;flex:0 0 18px;align-items:center;justify-content:center;gap:10px;min-height:18px;color:var(--muted);background:var(--panel);
+  border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);cursor:row-resize;touch-action:none;user-select:none}
+.quick-mode #quick-resize{display:flex}
+.quick-resize-grip{width:38px;height:4px;border-radius:4px;background:var(--line-strong)}
+.quick-resize-label{font-size:10px;line-height:1}
+#quick-resize:hover,#quick-resize:focus-visible,#quick-resize.is-dragging{background:var(--glass-hi);outline:2px solid var(--blue);outline-offset:-2px}
+body.resizing-quick-split{cursor:row-resize;user-select:none}
 
 /* totals */
 #totals{display:grid;grid-template-columns:1fr auto;gap:2px 24px;align-items:end;padding:8px 16px 10px;background:var(--panel);border-top:1px solid var(--line)}
@@ -213,7 +220,7 @@ img.search-thumb{width:46px;height:46px;object-fit:contain;background:#fff;borde
 @media (max-width:900px){
   body.pos{height:auto;min-height:100vh;overflow:auto}
   .work{display:flex;flex-direction:column}
-  .bar{order:-2;justify-content:flex-start;position:sticky;top:0;z-index:20}.toolbar{order:-1;flex-wrap:wrap}
+  .bar{order:-2;justify-content:flex-start;position:static}.toolbar{order:-1;flex-wrap:wrap}
   .bar .grow,#clock{display:none}
   .pos-tabs{width:100%}.pos-tabs button{flex:1;justify-content:center}
   .left{border-right:0}
@@ -221,7 +228,7 @@ img.search-thumb{width:46px;height:46px;object-fit:contain;background:#fff;borde
   #totals{grid-template-columns:1fr}#totals .tr{min-width:0}
   .right{display:flex;flex-direction:column;padding:3px 3px 16px}.mark{display:none}.top .k,.bottom .k{height:84px}.methods .k{height:58px}
   .method-desktop{display:none}.method-touch{display:inline}
-  .quick-mode #quick-products{max-height:46vh;flex:none}
+  .quick-mode #quick-products{height:var(--quick-products-height,46vh);max-height:none;flex:none}
   .quick-mode #quick-cart-host{flex:none}
 }
 @media (max-width:600px){
@@ -348,7 +355,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
 
     <div class="sidebar-header">
         <div class="sidebar-brand">
-            <img class="sidebar-logo" src="{% static 'core/logo-mark.png' %}?v=20261209-1" alt="K8 Systems">
+            <img class="sidebar-logo" src="{% static 'core/logo-mark.png' %}?v=20261209-2" alt="K8 Systems">
             <div class="sidebar-brand-text">
                 <strong>K8 Systems</strong>
                 <small>POINT OF SALE</small>
@@ -469,7 +476,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
 
   <!-- STATUS BAR -->
   <div class="bar">
-    <img class="bar-mark" src="{% static 'core/logo-mark.png' %}?v=20261209-1" alt="K8 Systems">
+    <img class="bar-mark" src="{% static 'core/logo-mark.png' %}?v=20261209-2" alt="K8 Systems">
     <span><b id="shop">{{ shop_name }}</b></span>
     <span>Till <b id="till">-</b></span>
     <span>Cashier <b id="cashier">-</b></span>
@@ -506,6 +513,13 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
       </button>
     </section>
 
+    <div id="quick-resize" role="separator" aria-orientation="horizontal"
+         aria-label="Resize product area" aria-controls="quick-products quick-cart-host"
+         aria-valuemin="35" aria-valuemax="82" aria-valuenow="60" aria-valuetext="Products use 60 percent of available space"
+         tabindex="0" title="Drag down for more product space. Use the arrow keys to resize.">
+      <span class="quick-resize-grip" aria-hidden="true"></span>
+      <span class="quick-resize-label" aria-hidden="true">Drag down for more products</span>
+    </div>
     <div id="quick-cart-host" aria-label="Current sale"><strong class="quick-cart-label">Current sale</strong></div>
 
     <div class="prodrow" id="prodrow" aria-live="polite"></div>
@@ -551,7 +565,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
     </div>
 
     <div class="mark" aria-hidden="true">
-      <img src="{% static 'core/logo-mark.png' %}?v=20261209-1" alt=""><b>{{ shop_name }}</b>
+      <img src="{% static 'core/logo-mark.png' %}?v=20261209-2" alt=""><b>{{ shop_name }}</b>
     </div>
 
     <div class="kgrid bottom">
@@ -705,7 +719,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
   function items() { return (S.cart && S.cart.items) || []; }
   function selItem() { var it = items(); return S.sel >= 0 && S.sel < it.length ? it[S.sel] : null; }
   function moveSel(d) { var n = items().length; if (!n) return; S.sel = Math.max(0, Math.min(n - 1, S.sel + d)); renderCart(); }
-  var LOGO = "{% static 'core/logo-mark.png' %}?v=20261209-1", LOGO_PRINT = "{% static 'core/receipt-logo.png' %}?v=20261209-1";
+  var LOGO = "{% static 'core/logo-mark.png' %}?v=20261209-2", LOGO_PRINT = "{% static 'core/receipt-logo.png' %}?v=20261209-2";
   function pic(it, cls) {
     var src = it && it.image ? it.image : "";
     return '<img class="' + cls + (src ? "" : " nopic") + '" src="' + esc(src || LOGO) + '" alt="" ' +
@@ -1720,6 +1734,97 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
       if (done) done(r.items, raw, quantity);
     });
   }
+  var quickResize = $("quick-resize"), quickProductShare = 60, quickMobileHeight = 46, quickResizing = false;
+  function readQuickSize(key, fallback, min, max) {
+    try {
+      var value = localStorage.getItem(key);
+      if (value === null || value === "") return fallback;
+      value = Number(value);
+      return isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+    } catch (e) { return fallback; }
+  }
+  quickProductShare = readQuickSize("pos-quick-product-share", quickProductShare, 35, 82);
+  quickMobileHeight = readQuickSize("pos-quick-products-vh", quickMobileHeight, 20, 75);
+  function compactQuickLayout() { return window.matchMedia("(max-width:900px)").matches; }
+  function quickAvailableSpace() {
+    return Math.max(220, $("quick-view").offsetHeight + $("quick-cart-host").offsetHeight);
+  }
+  function applyQuickResize() {
+    var left = $("quick-view").parentElement, mobile = compactQuickLayout();
+    if (mobile) {
+      left.style.setProperty("--quick-products-height", quickMobileHeight + "vh");
+      quickResize.setAttribute("aria-valuemin", "20");
+      quickResize.setAttribute("aria-valuemax", "75");
+      quickResize.setAttribute("aria-valuenow", String(Math.round(quickMobileHeight)));
+      quickResize.setAttribute("aria-valuetext", "Product list height " + Math.round(quickMobileHeight) + " percent of screen");
+    } else {
+      left.style.setProperty("--quick-cart-size", Math.round(quickAvailableSpace() * (1 - quickProductShare / 100)) + "px");
+      quickResize.setAttribute("aria-valuemin", "35");
+      quickResize.setAttribute("aria-valuemax", "82");
+      quickResize.setAttribute("aria-valuenow", String(Math.round(quickProductShare)));
+      quickResize.setAttribute("aria-valuetext", "Products use " + Math.round(quickProductShare) + " percent of available space");
+    }
+  }
+  function setQuickSizeFromPointer(y) {
+    var view = $("quick-view");
+    if (compactQuickLayout()) {
+      var products = $("quick-products"), gap = parseFloat(getComputedStyle(view).rowGap) || 0;
+      var reserved = $("quick-more").offsetHeight + $("quick-msg").offsetHeight + $("trolley").offsetHeight + gap * 3;
+      var height = y - products.getBoundingClientRect().top - reserved;
+      quickMobileHeight = Math.max(20, Math.min(75, height / Math.max(1, window.innerHeight) * 100));
+    } else {
+      var viewTop = view.getBoundingClientRect().top;
+      quickProductShare = Math.max(35, Math.min(82, (y - viewTop - quickResize.offsetHeight / 2) / quickAvailableSpace() * 100));
+    }
+    applyQuickResize();
+  }
+  var quickSizeStorageWarned = false;
+  function saveQuickSize() {
+    try {
+      localStorage.setItem("pos-quick-product-share", String(quickProductShare));
+      localStorage.setItem("pos-quick-products-vh", String(quickMobileHeight));
+    } catch (e) {
+      if (!quickSizeStorageWarned) { quickSizeStorageWarned = true; say("Your layout changed, but this browser could not save the preference.", "err"); }
+    }
+  }
+  quickResize.addEventListener("pointerdown", function (e) {
+    if (!document.body.classList.contains("quick-mode")) return;
+    quickResizing = true;
+    quickResize.classList.add("is-dragging");
+    document.body.classList.add("resizing-quick-split");
+    quickResize.focus();
+    if (quickResize.setPointerCapture) quickResize.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  quickResize.addEventListener("pointermove", function (e) {
+    if (quickResizing) { setQuickSizeFromPointer(e.clientY); e.preventDefault(); }
+  });
+  function finishQuickResize(e) {
+    if (!quickResizing) return;
+    quickResizing = false;
+    quickResize.classList.remove("is-dragging");
+    document.body.classList.remove("resizing-quick-split");
+    saveQuickSize();
+    if (quickResize.hasPointerCapture && quickResize.hasPointerCapture(e.pointerId)) quickResize.releasePointerCapture(e.pointerId);
+  }
+  quickResize.addEventListener("pointerup", finishQuickResize);
+  quickResize.addEventListener("pointercancel", finishQuickResize);
+  quickResize.addEventListener("keydown", function (e) {
+    var step = e.shiftKey ? 10 : 4;
+    if (e.key === "Home") {
+      if (compactQuickLayout()) quickMobileHeight = 20; else quickProductShare = 35;
+    } else if (e.key === "End") {
+      if (compactQuickLayout()) quickMobileHeight = 75; else quickProductShare = 82;
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      var delta = e.key === "ArrowDown" ? step : -step;
+      if (compactQuickLayout()) quickMobileHeight = Math.max(20, Math.min(75, quickMobileHeight + delta));
+      else quickProductShare = Math.max(35, Math.min(82, quickProductShare + delta));
+    } else return;
+    e.preventDefault();
+    applyQuickResize();
+    saveQuickSize();
+  });
+  window.addEventListener("resize", applyQuickResize);
   function setPosMode(quick) {
     document.body.classList.toggle("quick-mode", quick);
     $("quick-tab").setAttribute("aria-selected", quick ? "true" : "false");
@@ -1727,6 +1832,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
     var panel = $("cartpanel");
     (quick ? $("quick-cart-host") : $("standard-view")).appendChild(panel);
     if (quick) {
+      applyQuickResize();
       if (!quickResults.length) queryQuick(true);
       $("quick-search").focus();
     } else $("scan").focus();

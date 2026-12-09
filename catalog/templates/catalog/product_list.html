@@ -1,16 +1,46 @@
 {% extends "core/base.html" %}{% block title %}Products{% endblock %}
 {% block content %}
+<style>
+.product-add-button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 18px;border:0;border-radius:10px;background:#a51e1f;color:#fff;font-weight:700;text-decoration:none}
+.product-add-button:hover{background:#b3372f}
+.product-add-button:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+</style>
 <h1>Products</h1><p class="sub">{{ page.paginator.count }} product{{ page.paginator.count|pluralize }}.</p>
 {% if imported %}<p class="msg error">Scanned products waiting for review. Check the name and details, set a selling price and stock, then activate the product.</p>{% endif %}
-<form method="get" class="card row noprint">
+<form id="product-filters" method="get" class="filter-form filter-form--products noprint">
   {% if imported %}<input type="hidden" name="imported" value="1">{% endif %}
-  <div style="flex:3"><label for="q">Search or scan</label><input id="q" type="search" name="q" value="{{ q }}" data-search data-autofocus data-camera-scan></div>
+  <div class="filter-search"><label for="q">Search or scan</label><input id="q" type="search" name="q" value="{{ q }}" data-search data-autofocus data-camera-scan></div>
   <div><label for="category">Category</label><select id="category" name="category"><option value="">All</option>{% for c in categories %}<option value="{{ c.pk }}"{% if selected_category == c.pk|stringformat:"s" %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
   <div><label for="shelf">Shelf</label><select id="shelf" name="shelf"><option value="">All</option>{% for s in shelves %}<option value="{{ s.pk }}"{% if selected_shelf == s.pk|stringformat:"s" %} selected{% endif %}>{{ s.code }}</option>{% endfor %}</select></div>
-  <div style="flex:0 0 auto"><label style="color:var(--text)"><input type="checkbox" name="inactive" value="1"{% if inactive %} checked{% endif %}{% if imported %} disabled{% endif %}>Show inactive</label></div>
-  <div style="flex:0 0 auto"><button type="submit">Search</button></div>
+  <label class="filter-toggle"><input type="checkbox" name="inactive" value="1"{% if inactive %} checked{% endif %}{% if imported %} disabled{% endif %}>Show inactive</label>
+  <div class="filter-actions"><button type="submit">Search</button></div>
 </form>
-{% if perms and "products.manage" in perms %}<p class="noprint"><a class="btn" href="/manage/products/new/" accesskey="n">New product (Alt+N)</a></p>{% endif %}
+<script>
+(function () {
+  "use strict";
+  var form = document.getElementById("product-filters");
+  if (!form) return;
+  var search = form.querySelector('input[name="q"]'), timer = null;
+  function submitFilters() {
+    if (timer !== null) { window.clearTimeout(timer); timer = null; }
+    if (typeof form.requestSubmit === "function") form.requestSubmit();
+    else form.submit();
+  }
+  form.addEventListener("submit", function () {
+    if (timer !== null) { window.clearTimeout(timer); timer = null; }
+  });
+  if (search) {
+    search.addEventListener("input", function () {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(submitFilters, 350);
+    });
+  }
+  form.querySelectorAll("select, input[type='checkbox']").forEach(function (control) {
+    control.addEventListener("change", submitFilters);
+  });
+})();
+</script>
+{% if perms and "products.manage" in perms %}<p class="noprint"><a class="product-add-button" href="/manage/products/new/" accesskey="n">New product (Alt+N)</a></p>{% endif %}
 <table>
 <tr><th>Name</th><th>Picture</th><th>Brand</th><th>Category</th><th>Shelf</th><th class="num">Price</th>{% if show_cost %}<th class="num">Avg cost</th>{% endif %}<th class="num">Stock</th><th></th></tr>
 {% for p in page %}

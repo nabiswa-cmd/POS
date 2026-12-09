@@ -216,4 +216,7 @@ class SalesReportingTests(SalesCase):
         self.assertEqual(response.context["product_chart"][0]["width"], 100)
         self.assertContains(response, "Revenue by day")
         self.assertContains(response, "Best-selling products")
+        self.assertContains(response, 'class="sales-mix-grid"')
+        self.assertContains(response, "Total liquid volume")
+        self.assertContains(response, "Including VAT")
         self.assertContains(response, 'id="mobile-nav-toggle"')

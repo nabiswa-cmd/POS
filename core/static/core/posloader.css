@@ -1,11 +1,8 @@
-/* Shared logo-colour loader overlay and compact button progress mark. */
+/* K8 figure-eight loader overlay and compact button progress mark. */
 :root {
-  --pl-navy: var(--surface-nav, #0d1636);
-  --pl-gold: var(--gold, #c5a059);
-  --pl-copper: var(--copper, #d4946a);
-  --pl-silver: var(--silver, #e2e6ee);
   --pl-text: var(--text, #e2e6ee);
-  --pl-backdrop: var(--loader-backdrop, rgba(13, 22, 54, .97));
+  --pl-ink: var(--text, #1d1d1d);
+  --pl-backdrop: var(--surface, var(--panel, #ffffff));
 }
 
 .pl-overlay {
@@ -15,7 +12,6 @@
   display: grid;
   place-items: center;
   background: var(--pl-backdrop);
-  backdrop-filter: blur(4px);
   opacity: 0;
   visibility: hidden;
   transition: opacity .28s ease, visibility .28s ease;
@@ -23,37 +19,44 @@
 .pl-overlay.is-on { opacity: 1; visibility: visible; }
 .pl-overlay:focus { outline: none; }
 .pl-box { width: min(100%, 360px); padding: 24px; text-align: center; }
-.pl-stage { width: 190px; height: 165px; margin: 0 auto; }
+.pl-stage { width: 150px; height: 175px; margin: 0 auto; }
 .pl-svg { width: 100%; height: 100%; overflow: visible; }
-.pl-shield {
-  fill: var(--pl-navy);
-  stroke: var(--pl-gold);
-  stroke-width: 2.2;
-  transform-origin: 95px 75px;
-  animation: pl-pulse 2.2s ease-in-out infinite;
-}
-.pl-cart {
+.pl-guide,.pl-loop {
   fill: none;
-  stroke: var(--pl-copper);
-  stroke-width: 5.5;
+  stroke: var(--pl-ink);
+  stroke-width: 13;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-dasharray: 240;
-  stroke-dashoffset: 240;
-  animation: pl-draw 1.8s cubic-bezier(.22, 1, .36, 1) infinite;
 }
-.pl-wheel-left { fill: var(--pl-silver); stroke: var(--pl-gold); stroke-width: 1.5; }
-.pl-wheel-right { fill: var(--pl-gold); }
-.pl-p-mark { fill: none; stroke: var(--pl-silver); stroke-width: 6.5; stroke-linejoin: round; opacity: .95; }
-.pl-arrow {
-  fill: var(--pl-silver);
-  stroke: var(--pl-navy);
-  stroke-width: 1.4;
-  stroke-linejoin: round;
-  transform-origin: 95px 80px;
-  animation: pl-surge 1.8s cubic-bezier(.22, 1, .36, 1) infinite;
+.pl-guide { opacity: .08; }
+.pl-loop {
+  stroke-dasharray: 520;
+  stroke-dashoffset: 520;
+  animation: pl-draw-loop 2.4s cubic-bezier(.45,.05,.55,.95) infinite;
 }
-.pl-shine { fill: #fff; opacity: 0; transform-origin: 136px 34px; animation: pl-sparkle 1.8s ease-in-out infinite; }
+.pl-stem {
+  fill: var(--pl-ink);
+  opacity: .15;
+  transform-origin: 95px 104px;
+  animation: pl-settle-stem 2.4s ease-in-out infinite;
+}
+.pl-arm-top,.pl-arm-bottom {
+  fill: none;
+  stroke: var(--pl-ink);
+  stroke-linecap: butt;
+}
+.pl-arm-top {
+  stroke-width: 13;
+  stroke-dasharray: 95;
+  stroke-dashoffset: 95;
+  animation: pl-draw-top 2.4s cubic-bezier(.4,0,.2,1) infinite;
+}
+.pl-arm-bottom {
+  stroke-width: 13;
+  stroke-dasharray: 105;
+  stroke-dashoffset: 105;
+  animation: pl-draw-bottom 2.4s cubic-bezier(.4,0,.2,1) infinite;
+}
 .pl-msg {
   margin: 12px 0 0;
   color: var(--pl-text);
@@ -80,28 +83,30 @@
   animation: pl-slide 1.3s cubic-bezier(.6, 0, .4, 1) infinite;
 }
 
-@keyframes pl-draw {
-  0% { stroke-dashoffset: 240; opacity: .4; }
-  45%, 80% { stroke-dashoffset: 0; opacity: 1; }
-  100% { stroke-dashoffset: -240; opacity: .4; }
+@keyframes pl-draw-loop {
+  0% { stroke-dashoffset: 520; }
+  55% { stroke-dashoffset: 0; }
+  85% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -520; opacity: .2; }
 }
-@keyframes pl-surge {
-  0%, 20% { transform: translate(-5px, 5px) scale(.96); opacity: .7; }
-  55%, 85% { transform: translate(2px, -2px) scale(1.03); opacity: 1; }
-  100% { transform: translate(-5px, 5px) scale(.96); opacity: .7; }
+@keyframes pl-settle-stem {
+  0%,15% { opacity: .15; transform: translateY(4px); }
+  35%,85% { opacity: 1; transform: translateY(0); }
+  100% { opacity: .15; transform: translateY(4px); }
 }
-@keyframes pl-pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.025); }
+@keyframes pl-draw-top {
+  0%,30% { stroke-dashoffset: 95; opacity: 0; }
+  55%,85% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: .15; }
 }
-@keyframes pl-sparkle {
-  0%, 40% { opacity: 0; transform: scale(.4) rotate(0); }
-  60% { opacity: .95; transform: scale(1.2) rotate(45deg); }
-  85%, 100% { opacity: 0; transform: scale(.5) rotate(90deg); }
+@keyframes pl-draw-bottom {
+  0%,42% { stroke-dashoffset: 105; opacity: 0; }
+  68%,85% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: .15; }
 }
 @keyframes pl-slide { from { transform: translateX(-110%); } to { transform: translateX(320%); } }
 
-/* The same shield mark moves across the button that starts a request. */
+/* The K8 mark moves across the button that starts a request. */
 .pc-busy { cursor: progress; }
 .pc-track { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-radius: inherit; }
 .pc-track::before { position: absolute; inset: 0; background: rgba(13,22,54,.16); content: ""; }
@@ -124,12 +129,11 @@
 @keyframes pc-flip { from { transform: rotateY(0) rotateZ(0); } to { transform: rotateY(360deg) rotateZ(40deg); } }
 
 @media (max-width:560px) {
-  .pl-stage { width: 170px; height: 148px; }
+  .pl-stage { width: 140px; height: 164px; }
   .pl-box { padding: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pl-shield, .pl-cart, .pl-arrow, .pl-shine, .pl-bar::after, .pc-bx, .pc-by, .pc-bs svg { animation: none; }
-  .pl-cart { stroke-dashoffset: 0; }
-  .pl-shine { opacity: .4; }
+  .pl-loop, .pl-stem, .pl-arm-top, .pl-arm-bottom, .pl-bar::after, .pc-bx, .pc-by, .pc-bs svg { animation: none; }
+  .pl-loop,.pl-arm-top,.pl-arm-bottom { stroke-dashoffset: 0; }
   .pl-bar::after { width: 100%; opacity: .7; }
 }

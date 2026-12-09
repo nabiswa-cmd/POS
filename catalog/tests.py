@@ -207,6 +207,24 @@ class ProductPermissionTests(CatalogCase):
         self.assertContains(response, 'alt="Johnnie Walker Black 750ml product photo"')
         self.assertContains(response, 'class="product-no-photo">No photo</span>')
 
+    def test_product_form_has_no_colored_heading_underline_or_card_top_border(self):
+        self.client.force_login(self.manager)
+        response = self.client.get("/manage/products/new/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, ".wc h1::after")
+        self.assertNotContains(response, "border-top:4px solid #a51e1f")
+
+    def test_product_filters_submit_automatically(self):
+        self.client.force_login(self.manager)
+        response = self.client.get("/manage/products/")
+
+        self.assertContains(response, 'id="product-filters"')
+        self.assertContains(response, 'class="filter-form filter-form--products noprint"')
+        self.assertContains(response, 'search.addEventListener("input"')
+        self.assertContains(response, 'querySelectorAll("select, input[type=\'checkbox\']")')
+        self.assertContains(response, "window.setTimeout(submitFilters, 350)")
+
     def test_manager_price_change_is_audited_with_old_and_new_value(self):
         from catalog.forms import ProductForm
         form = ProductForm({"name": self.product.name, "sku": self.product.sku, "base_unit": "bottle",

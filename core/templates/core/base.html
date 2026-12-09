@@ -9,22 +9,22 @@
 
 <title>{% block title %}Workspace{% endblock %} | K8 Systems POS</title>
 
-<link rel="icon" href="{% static 'core/favicon.ico' %}" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="{% static 'core/icons/icon-32.png' %}">
-<link rel="apple-touch-icon" href="{% static 'core/apple-touch-icon.png' %}">
+<link rel="icon" href="{% static 'core/favicon.ico' %}?v=20261209-2" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="{% static 'core/icons/icon-32.png' %}?v=20261209-2">
+<link rel="apple-touch-icon" href="{% static 'core/apple-touch-icon.png' %}?v=20261209-2">
 <link rel="manifest" href="/manifest.webmanifest">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-<link rel="stylesheet" href="{% static 'core/theme.css' %}?v=20261209-1">
+<link rel="stylesheet" href="{% static 'core/theme.css' %}?v=20261209-3">
 <link rel="stylesheet" href="{% static 'core/camscan.css' %}?v=20261209-1">
 <link rel="stylesheet" href="{% static 'core/premium.css' %}?v=k8-1">
-<link rel="stylesheet" href="{% static 'core/posloader.css' %}?v=20261202">
+<link rel="stylesheet" href="{% static 'core/posloader.css' %}?v=20261209-2">
 
 <script src="{% static 'core/theme.js' %}"></script>
-<script src="{% static 'core/posloader.js' %}?v=20261203"></script>
+<script src="{% static 'core/posloader.js' %}?v=20261209-2"></script>
 <script src="{% static 'core/camscan.js' %}?v=20261209-1"></script>
 <script src="{% static 'core/pwa.js' %}" defer></script>
 
@@ -955,7 +955,7 @@ input:focus-visible {
     <span></span>
 </button>
     <a class="brand" href="/manage/" accesskey="h" aria-label="Manager home">
-        <img class="brand-mark" src="{% static 'core/logo-mark.png' %}?v=20261209-1" alt="K8 Systems">
+        <img class="brand-mark" src="{% static 'core/logo-mark.png' %}?v=20261209-2" alt="K8 Systems">
     </a>
 
     {% if "products.view" in perms %}
@@ -985,7 +985,7 @@ input:focus-visible {
 
     <div class="sidebar-header">
         <div class="sidebar-brand">
-            <img class="sidebar-logo" src="{% static 'core/logo-mark.png' %}?v=20261209-1" alt="K8 Systems">
+            <img class="sidebar-logo" src="{% static 'core/logo-mark.png' %}?v=20261209-2" alt="K8 Systems">
             <div>
                 <strong>K8 Systems</strong>
                 <small>POS TERMINAL</small>
@@ -1073,7 +1073,7 @@ input:focus-visible {
 <nav class="sidebar" id="workspace-nav" aria-label="Main navigation">
     <div class="sidebar-head">
         <a class="sidebar-brand" href="/manage/" aria-label="Manager home">
-            <img src="{% static 'core/logo-mark.png' %}?v=20261209-1" alt="K8 Systems">
+            <img src="{% static 'core/logo-mark.png' %}?v=20261209-2" alt="K8 Systems">
         </a>
         <button type="button" class="nav-close" id="nav-close" aria-label="Close navigation">
             <svg viewBox="0 0 24 24" aria-hidden="true">

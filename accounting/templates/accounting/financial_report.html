@@ -4,12 +4,12 @@
 {% with f=r.f %}
 <h1>Profit and reports</h1>
 
-<form method="get" class="row" style="margin-bottom:10px">
+<form method="get" class="filter-form filter-form--dates">
   <div><label for="from">From</label><input id="from" type="date" name="from" value="{{ day_from|date:'Y-m-d' }}"></div>
   <div><label for="to">To</label><input id="to" type="date" name="to" value="{{ day_to|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
-  <div style="flex:0 0 auto"><button type="submit">Show</button></div>
+  <div class="filter-actions"><button type="submit">Show</button></div>
 </form>
-<p>{% for label, a, b in presets %}<a class="btn ghost" href="?from={{ a|date:'Y-m-d' }}&amp;to={{ b|date:'Y-m-d' }}">{{ label }}</a> {% endfor %}</p>
+<nav class="report-presets" aria-label="Quick date ranges">{% for label, a, b in presets %}<a class="btn ghost" href="?from={{ a|date:'Y-m-d' }}&amp;to={{ b|date:'Y-m-d' }}">{{ label }}</a>{% endfor %}</nav>
 
 {% if f.unknown_cost_lines %}<div class="toast error" role="alert">{{ f.unknown_cost_lines }} sold line(s) have no recorded cost, so cost of goods and profit are wrong for this period. Tell whoever maintains the system.</div>{% endif %}
 

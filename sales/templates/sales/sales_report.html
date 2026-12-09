@@ -3,12 +3,12 @@
 {% include "core/_report_tabs.html" %}
 <h1>Sales and partial-stock reports</h1>
 
-<form method="get" class="row" style="margin-bottom:10px">
+<form method="get" class="filter-form filter-form--dates">
   <div><label for="from">From</label><input id="from" type="date" name="from" value="{{ day_from|date:'Y-m-d' }}"></div>
   <div><label for="to">To</label><input id="to" type="date" name="to" value="{{ day_to|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
-  <div style="flex:0 0 auto"><button type="submit">Show</button></div>
+  <div class="filter-actions"><button type="submit">Show</button></div>
 </form>
-<p>{% for label, a, b in presets %}<a class="btn ghost" href="?from={{ a|date:'Y-m-d' }}&amp;to={{ b|date:'Y-m-d' }}">{{ label }}</a> {% endfor %}</p>
+<nav class="report-presets" aria-label="Quick date ranges">{% for label, a, b in presets %}<a class="btn ghost" href="?from={{ a|date:'Y-m-d' }}&amp;to={{ b|date:'Y-m-d' }}">{{ label }}</a>{% endfor %}</nav>
 <p class="muted">Report period: {{ day_from|date:"d M Y" }} to {{ day_to|date:"d M Y" }}.</p>
 
 <h2>Sales trends</h2>
@@ -56,24 +56,55 @@
   .chart-track{height:10px;background:var(--hover);overflow:hidden}
   .chart-bar{display:block;height:100%;min-width:0;background:var(--crimson);transition:width .25s ease}
   .chart-note{font-size:12px;margin:12px 0 0}
+  .sales-mix-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:12px 0 20px}
+  .sales-mix-card{min-width:0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--glass);box-shadow:0 5px 16px rgba(35,31,30,.07)}
+  .sales-mix-card h3{margin:0 0 14px;font:600 15px/1.35 var(--serif);color:var(--text)}
+  .sales-mix-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+  .sales-mix-stats>div{min-width:0;padding:10px;border-radius:8px;background:var(--glass-hi)}
+  .sales-mix-stats dt{color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+  .sales-mix-stats dd{margin:4px 0 0;color:var(--text);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .sales-mix-stats dd small{font-size:12px;font-weight:500;color:var(--muted)}
+  .sales-mix-details{display:grid;gap:0;margin:0}
+  .sales-mix-details>div{display:grid;grid-template-columns:minmax(68px,.7fr) minmax(0,1.3fr);gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+  .sales-mix-details dt{color:var(--muted);font-size:11px}
+  .sales-mix-details dd{margin:0;color:var(--text);font-size:12px;font-weight:600;text-align:right;overflow-wrap:anywhere}
+  .sales-mix-details dd small{display:block;margin-top:3px;color:var(--muted);font-size:10px;font-weight:400}
   @media(max-width:480px){.chart-row{grid-template-columns:58px minmax(35px,1fr) 70px;gap:6px;font-size:11px}}
 </style>
 
 <h2>Sales mix</h2>
-<div class="grid">
-  <div class="tile"><b>Full bottles / base units</b><span class="muted">{{ r.summary.full_bottles_sold }} sold<br>{{ r.summary.full_bottles_refunded }} refunded</span></div>
-  <div class="tile"><b>Partial measures</b><span class="muted">{{ r.summary.partial_measures_sold }} sold<br>{{ r.summary.partial_measures_refunded }} refunded</span></div>
-  <div class="tile"><b>Partial volume</b><span class="muted">{{ r.summary.partial_volume_sold_ml }} ml sold<br>{{ r.summary.partial_volume_refunded_ml }} ml refunded</span></div>
-  <div class="tile"><b>Total liquid volume</b><span class="muted">
-    {% if r.summary.volume_complete %}
-      {{ r.summary.total_liquid_volume_sold_ml }} ml sold<br>{{ r.summary.total_liquid_volume_refunded_ml }} ml refunded<br>{{ r.summary.net_liquid_volume_ml }} ml net
-    {% else %}
-      {% if r.summary.sales_volume_complete %}{{ r.summary.total_liquid_volume_sold_ml }} ml sold{% else %}Known sold: {{ r.summary.known_volume_sold_ml }} ml; {{ r.summary.unknown_full_units_sold }} full base units lack capacity snapshots{% endif %}<br>
-      {% if r.summary.refund_volume_complete %}{{ r.summary.total_liquid_volume_refunded_ml }} ml refunded{% else %}Known refunded: {{ r.summary.known_volume_refunded_ml }} ml; {{ r.summary.unknown_full_units_refunded }} full base units lack capacity snapshots{% endif %}<br>
-      Net volume: {% if r.summary.volume_complete %}{{ r.summary.net_liquid_volume_ml }} ml{% else %}incomplete{% endif %}
-    {% endif %}
-  </span></div>
-  <div class="tile"><b>Refunds</b><span class="muted">KES {{ r.summary.refunds_gross }} including VAT<br>KES {{ r.summary.refunds_net }} excluding VAT</span></div>
+<div class="sales-mix-grid">
+  <article class="sales-mix-card"><h3>Full bottles / base units</h3>
+    <dl class="sales-mix-stats">
+      <div><dt>Sold</dt><dd>{{ r.summary.full_bottles_sold }}</dd></div>
+      <div><dt>Refunded</dt><dd>{{ r.summary.full_bottles_refunded }}</dd></div>
+    </dl>
+  </article>
+  <article class="sales-mix-card"><h3>Partial measures</h3>
+    <dl class="sales-mix-stats">
+      <div><dt>Sold</dt><dd>{{ r.summary.partial_measures_sold }}</dd></div>
+      <div><dt>Refunded</dt><dd>{{ r.summary.partial_measures_refunded }}</dd></div>
+    </dl>
+  </article>
+  <article class="sales-mix-card"><h3>Partial volume</h3>
+    <dl class="sales-mix-stats">
+      <div><dt>Sold</dt><dd>{{ r.summary.partial_volume_sold_ml }} <small>ml</small></dd></div>
+      <div><dt>Refunded</dt><dd>{{ r.summary.partial_volume_refunded_ml }} <small>ml</small></dd></div>
+    </dl>
+  </article>
+  <article class="sales-mix-card"><h3>Total liquid volume</h3>
+    <dl class="sales-mix-details">
+      <div><dt>Sold</dt><dd>{% if r.summary.sales_volume_complete %}{{ r.summary.total_liquid_volume_sold_ml }} ml{% else %}{{ r.summary.known_volume_sold_ml }} ml known<small>{{ r.summary.unknown_full_units_sold }} full base units lack capacity snapshots</small>{% endif %}</dd></div>
+      <div><dt>Refunded</dt><dd>{% if r.summary.refund_volume_complete %}{{ r.summary.total_liquid_volume_refunded_ml }} ml{% else %}{{ r.summary.known_volume_refunded_ml }} ml known<small>{{ r.summary.unknown_full_units_refunded }} full base units lack capacity snapshots</small>{% endif %}</dd></div>
+      <div><dt>Net</dt><dd>{% if r.summary.volume_complete %}{{ r.summary.net_liquid_volume_ml }} ml{% else %}Incomplete{% endif %}</dd></div>
+    </dl>
+  </article>
+  <article class="sales-mix-card"><h3>Refunds</h3>
+    <dl class="sales-mix-details">
+      <div><dt>Gross</dt><dd>KES {{ r.summary.refunds_gross }}<small>Including VAT</small></dd></div>
+      <div><dt>Net</dt><dd>KES {{ r.summary.refunds_net }}<small>Excluding VAT</small></dd></div>
+    </dl>
+  </article>
 </div>
 <table style="max-width:760px">
   <tr><th>Revenue after approved refunds (excl. VAT)</th><th class="num">KES</th></tr>

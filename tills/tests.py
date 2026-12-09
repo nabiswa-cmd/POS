@@ -7,7 +7,26 @@ from django.utils import timezone
 from accounts.models import Approval
 from accounts.tests import BaseCase
 from core.models import AuditLog, ShopSettings
-from tills.models import CashierShift, PosAuthorization
+from tills.models import CashierShift, PosAuthorization, Till
+
+
+class TillOverviewDisplayTests(BaseCase):
+    def test_till_sales_are_presented_as_labeled_cards(self):
+        CashierShift.objects.create(
+            till=Till.objects.get(number=1),
+            cashier=self.cashier,
+            authorized_by=self.supervisor,
+            opening_float="500",
+        )
+        self.client.force_login(self.manager)
+
+        response = self.client.get("/manage/tills/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="till-summary-grid"')
+        self.assertContains(response, "Opening float")
+        self.assertContains(response, "Sales today")
+        self.assertContains(response, "Sales value")
 
 
 class PosOpeningFlowTests(BaseCase):

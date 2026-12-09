@@ -4,8 +4,7 @@
 /* Wine Cannon page styles (use the --k8-* variables from base.html, so light and dark both work) */
 .wc{color:var(--k8-text);font-family:var(--k8-sans)}
 .wc h1{margin:0 0 18px;font:700 28px/1.15 var(--k8-serif)}
-.wc h1::after{content:"";display:block;width:56px;height:3px;margin-top:10px;border-radius:2px;background:#a51e1f}
-.wc .card{max-width:760px;padding:24px;border-radius:18px;background:var(--k8-surface);border:1px solid var(--k8-border);border-top:4px solid #a51e1f;box-shadow:var(--k8-shadow)}
+.wc .card{max-width:760px;padding:24px;border-radius:18px;background:var(--k8-surface);border:1px solid var(--k8-border);box-shadow:var(--k8-shadow)}
 .wc .card>div{margin-bottom:16px}
 .wc .card label{display:block;margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--k8-muted)}
 .wc .card label.check{display:flex;align-items:center;gap:10px;margin:0;font-size:14px;color:var(--k8-text);cursor:pointer}
@@ -20,11 +19,11 @@
 [data-theme="dark"] .wc .card .errorlist{color:#ffc1b9}
 .wc .card .helptext{display:block;margin-top:5px;font-size:12px;color:var(--k8-muted)}
 .wc .actions{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 0!important;padding-top:18px;border-top:1px solid var(--k8-border)}
-.wc button,.wc .btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 20px;border-radius:12px;border:1px solid #a51e1f;background:#a51e1f;color:#fff;font:700 13px var(--k8-sans);text-decoration:none;cursor:pointer;transition:background .15s,transform .08s}
-.wc button:hover,.wc .btn:hover{background:#b3372f;border-color:#b3372f}
+.wc button,.wc .btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 20px;border-radius:12px;border:0;background:#a51e1f;color:#fff;font:700 13px var(--k8-sans);text-decoration:none;cursor:pointer;transition:background .15s,transform .08s}
+.wc button:hover,.wc .btn:hover{background:#b3372f}
 .wc button:active{transform:scale(.97)}
-.wc button.ghost,.wc .btn.ghost{background:transparent;color:var(--k8-text);border-color:var(--k8-border)}
-.wc button.ghost:hover,.wc .btn.ghost:hover{background:var(--k8-gold-soft);border-color:#a51e1f}
+.wc button.ghost,.wc .btn.ghost{background:transparent;color:var(--k8-text)}
+.wc button.ghost:hover,.wc .btn.ghost:hover{background:var(--k8-gold-soft)}
 </style>
 
 <div class="wc">
