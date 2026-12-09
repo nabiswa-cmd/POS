@@ -126,6 +126,11 @@ body.has-shell header {
     object-position: left center;
 }
 
+[data-theme="dark"] .brand-mark,
+[data-theme="dark"] .sidebar-brand img {
+    filter: brightness(0) invert(1);
+}
+
 .hsearch {
     flex: 1;
     max-width: 510px;
@@ -347,6 +352,41 @@ main {
 
 main > :first-child {
     margin-top: 0;
+}
+
+.tabstrip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.tabstrip a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 15px;
+    color: var(--k8-muted);
+    background: var(--k8-surface);
+    border: 1px solid var(--k8-border);
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color .18s, background .18s, border-color .18s;
+}
+
+.tabstrip a:hover {
+    color: var(--k8-text);
+    background: var(--k8-gold-soft);
+    border-color: var(--k8-gold);
+}
+
+.tabstrip a.on {
+    color: #fff;
+    background: #a51e1f;
+    border-color: #a51e1f;
 }
 
 .muted {
@@ -589,7 +629,6 @@ input:focus-visible {
         min-height: 61px;
         padding: 5px 7px max(5px, env(safe-area-inset-bottom));
         background: #231f1e;
-        border-top: 2px solid #a51e1f;
         box-shadow: 0 -4px 18px rgba(35,31,30,.18);
     }
 
@@ -661,6 +700,45 @@ input:focus-visible {
 
     .who {
         font-size: 10px;
+    }
+}
+
+@media (min-width: 761px) {
+    body.has-shell.nav-collapsed {
+        --k8-sidebar-width: 76px;
+    }
+
+    body.has-shell.nav-collapsed .sidebar {
+        padding-right: 8px;
+        padding-left: 8px;
+    }
+
+    body.has-shell.nav-collapsed .sidebar .grp,
+    body.has-shell.nav-collapsed .sidebar .label {
+        display: none;
+    }
+
+    body.has-shell.nav-collapsed .sidebar .nav {
+        justify-content: center;
+        gap: 0;
+        padding: 0;
+    }
+
+    body.has-shell.nav-collapsed .sidebar .nav svg {
+        width: 21px;
+        height: 21px;
+        flex-basis: 21px;
+    }
+
+    body.has-shell.nav-collapsed .brand {
+        width: 50px;
+        justify-content: center;
+    }
+
+    body.has-shell.nav-collapsed .brand-mark {
+        max-width: 38px;
+        max-height: 38px;
+        object-position: center;
     }
 }
 
@@ -948,8 +1026,8 @@ input:focus-visible {
 <body class="has-shell" data-scanner-mode="{{ scanner_mode|default:'USB_CAMERA' }}">
 
 <header>
-    <button type="button" class="menu-trigger" id="menu-open"
-        aria-label="Open navigation menu">
+    <button type="button" class="menu-trigger" id="menu-open" aria-label="Minimize main navigation"
+        aria-expanded="true" aria-controls="workspace-nav">
     <span></span>
     <span></span>
     <span></span>
@@ -1082,10 +1160,17 @@ input:focus-visible {
         </button>
     </div>
 
-    <a class="nav{% if home_on %} on{% endif %}" href="/manage/"{% if home_on %} aria-current="page"{% endif %}>
+    <a class="nav{% if home_on %} on{% endif %}" href="/manage/" title="Home"{% if home_on %} aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.home }}"/></svg>
         <span class="label">Home</span>
     </a>
+
+    {% if "sales.make" in perms %}
+    <a class="nav" href="/app/pos/" title="Open POS">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons.bag }}"/></svg>
+        <span class="label">Open POS</span>
+    </a>
+    {% endif %}
 
     {% for item in nav %}
         {% ifchanged item.group %}
@@ -1148,9 +1233,55 @@ input:focus-visible {
 
     var csrf = (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || [])[1] || "";
     var menuButton = document.getElementById("mobile-nav-toggle");
+    var headerNavToggle = document.getElementById("menu-open");
     var nav = document.getElementById("workspace-nav");
     var scrim = document.getElementById("nav-scrim");
     var closeButton = document.getElementById("nav-close");
+    var collapsedKey = "manager-nav-collapsed";
+
+    function isMobileNav() {
+        return window.matchMedia("(max-width: 760px)").matches;
+    }
+
+    function updateHeaderNavToggle() {
+        if (!headerNavToggle) return;
+        var mobileOpen = menuButton && menuButton.getAttribute("aria-expanded") === "true";
+        var collapsed = document.body.classList.contains("nav-collapsed");
+        var label = isMobileNav()
+            ? (mobileOpen ? "Close main navigation" : "Open main navigation")
+            : (collapsed ? "Expand main navigation" : "Minimize main navigation");
+        headerNavToggle.setAttribute("aria-label", label);
+        headerNavToggle.setAttribute("title", label);
+        headerNavToggle.setAttribute("aria-expanded", isMobileNav()
+            ? (mobileOpen ? "true" : "false")
+            : (collapsed ? "false" : "true"));
+    }
+
+    try {
+        if (localStorage.getItem(collapsedKey) === "true") {
+            document.body.classList.add("nav-collapsed");
+        }
+    } catch (error) {
+        // Keep the navigation expanded if browser storage is unavailable.
+    }
+    updateHeaderNavToggle();
+
+    if (headerNavToggle) {
+        headerNavToggle.addEventListener("click", function () {
+            if (isMobileNav()) {
+                if (menuButton) menuButton.click();
+                return;
+            }
+            var collapsed = document.body.classList.toggle("nav-collapsed");
+            try {
+                localStorage.setItem(collapsedKey, collapsed ? "true" : "false");
+            } catch (error) {
+                // The current page still toggles when browser storage is unavailable.
+            }
+            updateHeaderNavToggle();
+        });
+        window.addEventListener("resize", updateHeaderNavToggle);
+    }
 
     function closeMenu() {
         if (!nav || !scrim || !menuButton) return;
@@ -1158,6 +1289,7 @@ input:focus-visible {
         nav.classList.remove("is-open");
         scrim.classList.remove("is-open");
         menuButton.setAttribute("aria-expanded", "false");
+        updateHeaderNavToggle();
     }
 
     if (menuButton && nav && scrim) {
@@ -1167,6 +1299,7 @@ input:focus-visible {
             nav.classList.toggle("is-open", open);
             scrim.classList.toggle("is-open", open);
             menuButton.setAttribute("aria-expanded", open ? "true" : "false");
+            updateHeaderNavToggle();
 
             if (open) {
                 Array.prototype.forEach.call(nav.querySelectorAll("a.nav"), function (link, index) {
@@ -1273,53 +1406,5 @@ input:focus-visible {
 })();
 
 </script>
-<script>
-(function () {
-    var sidebar = document.getElementById("pos-sidebar");
-    var backdrop = document.getElementById("sidebar-backdrop");
-    var openBtn = document.getElementById("menu-open");
-    var closeBtn = document.getElementById("menu-close");
-    if (!sidebar || !backdrop || !openBtn) return;
-
-    function openSidebar() {
-        sidebar.classList.add("is-open");
-        backdrop.classList.add("visible");
-    }
-
-    function closeSidebar() {
-        sidebar.classList.remove("is-open");
-        backdrop.classList.remove("visible");
-    }
-
-    openBtn.addEventListener("click", openSidebar);
-    if (closeBtn) closeBtn.addEventListener("click", closeSidebar);
-    backdrop.addEventListener("click", closeSidebar);
-
-    document.addEventListener("keydown", function (event) {
-        if (event.key === "Escape") closeSidebar();
-    });
-
-    /* "Current Sale": only focus the scan box if this page has one (the POS page does, manager pages do not) */
-    var salesItem = document.getElementById("menu-sales");
-    if (salesItem) {
-        salesItem.addEventListener("click", function () {
-            closeSidebar();
-            var scan = document.getElementById("scan");
-            if (scan) scan.focus();
-        });
-    }
-
-    document.querySelectorAll("#pos-sidebar [data-act]").forEach(function (button) {
-        button.addEventListener("click", closeSidebar);
-    });
-
-    /* Sign Out in the slide-out menu reuses the header Log out link */
-    var signOut = document.getElementById("b-logout"), headerLogout = document.getElementById("logout-link");
-    if (signOut && headerLogout) {
-        signOut.addEventListener("click", function () { closeSidebar(); headerLogout.click(); });
-    }
-})();
-</script>
-
 </body>
 </html>

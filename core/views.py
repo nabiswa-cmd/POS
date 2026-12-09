@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 
 from django.conf import settings
 from django.db import connection
@@ -7,14 +8,16 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from sales import printing
 from sales.models import ReceiptPrintJob
 
+from . import audit
 from . import receipt_agent
+from .decorators import perm_required
 from .device_views import clean_printer_names
-from .http import login_required_json
+from .http import client_ip, login_required_json
 from .models import ReceiptAgentDevice, ReceiptSettings, ShopSettings
 
 AREAS = {
@@ -47,6 +50,83 @@ def health(request):
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1")
     return JsonResponse({"ok": True})
+
+
+def _available_local_printers():
+    if os.name != "nt":
+        return [], "Printer discovery is available on the Windows POS computer."
+
+    command = (
+        "$ErrorActionPreference='Stop'; "
+        "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding; "
+        "$p=Get-Printer -ErrorAction SilentlyContinue; "
+        "if (!$p) {$p=Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue}; "
+        "if ($p) {$p | ForEach-Object {$_.Name}}"
+    )
+    try:
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+    except subprocess.TimeoutExpired:
+        return [], "Listing installed printers timed out. Check the Windows print service and try again."
+    except (OSError, subprocess.CalledProcessError) as exc:
+        detail = str(getattr(exc, "stderr", "") or "").strip()
+        message = f"Could not list installed printers: {detail[:240]}" if detail else "Could not list installed printers."
+        return [], message
+
+    names = {line.strip().lstrip("\ufeff") for line in result.stdout.splitlines() if line.strip()}
+    names = {name for name in names if len(name) <= 120}
+    return sorted(names, key=str.casefold), ""
+
+
+@require_http_methods(["GET", "POST"])
+@perm_required("settings.manage")
+def printer_settings(request):
+    printers, discovery_error = _available_local_printers()
+    receipt_settings = ReceiptSettings.load()
+    environment_printer = os.environ.get("WINESPOS_RECEIPT_PRINTER", "").strip()
+    selected_printer = receipt_settings.printer_name.strip() or environment_printer
+    error = ""
+    saved = False
+
+    if request.method == "POST":
+        requested_printer = request.POST.get("printer_name", "").strip()
+        if not discovery_error and requested_printer and requested_printer not in printers:
+            error = "Choose one of the printers detected on this computer."
+        elif not discovery_error:
+            previous_printer = receipt_settings.printer_name.strip()
+            receipt_settings.printer_name = requested_printer
+            receipt_settings.save(update_fields=["printer_name"])
+            if previous_printer != requested_printer:
+                audit.record(
+                    "settings.receipt_printer_changed",
+                    actor=request.user,
+                    object_type="receipt_settings",
+                    object_ref="1",
+                    previous={"printer_name": previous_printer},
+                    new={"printer_name": requested_printer},
+                    ip=client_ip(request),
+                )
+            selected_printer = requested_printer or environment_printer
+            saved = True
+
+    response = render(request, "core/printer_settings.html", {
+        "printers": printers,
+        "selected_printer": selected_printer,
+        "environment_printer": environment_printer,
+        "discovery_error": discovery_error,
+        "error": error,
+        "saved": saved,
+    })
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 @require_GET

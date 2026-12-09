@@ -7,6 +7,7 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("health/", views.health, name="health"),
     path("api/receipt/printer/", views.receipt_printer, name="receipt-printer"),
+    path("app/settings/printer/", views.printer_settings, name="printer-settings"),
     path("api/receipt-agent/pair/", device_views.receipt_agent_pair, name="receipt-agent-pair"),
     path("api/receipt-agent/claim/", views.receipt_agent_claim, name="receipt-agent-claim"),
     path("api/receipt-agent/jobs/<int:job_id>/finish/", views.receipt_agent_finish,

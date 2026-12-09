@@ -26,7 +26,7 @@ It then: writes the settings file `C:\ProgramData\WinesPOS\config\winespos.env` 
 creates the database, creates the tables, creates the manager, starts the **WinesPOS Server** task (starts at boot, restarts if it stops), and, if a printer is configured, the **WinesPOS Printer** task,
 schedules **WinesPOS Backup** every night at 23:00, and, if you gave an address, opens port 8000 to the shop network only.
 The shortcuts read only `winespos-client.env`, which contains the server URL and is readable by standard users. Database credentials, Django secrets, the sync token, and the PostgreSQL administrator password remain in protected files; the desktop client never reads those secrets.
-Shortcuts on the desktop: **POS (Cashier)**, **Manager**, **Stock Receiving**.
+A single **POS (Cashier)** shortcut is created on the desktop and Start menu, and setup offers to open POS when installation finishes. From POS, use **Management** or (if your role permits) **Stock Receiving** to switch workspaces; Manager also has an **Open POS** navigation link.
 
 Where things live: program `C:\Program Files\WinesPOS` (replaced on update) · data `C:\ProgramData\WinesPOS\data` (`media`, `backups`) · logs `C:\ProgramData\WinesPOS\logs` (`install.log`, `server.log`). **Never delete ProgramData\WinesPOS: it is the shop.**
 
@@ -54,6 +54,8 @@ It prints PASS/FAIL for: shortcuts exist and start the right window, settings fi
 
 ## 5. Printers
 By default receipts use the current device's print dialog. The server-side **WinesPOS Printer** task is for a Windows **Shop server PC** with a printer attached to that same server. It does not run on a **Till PC** connected to a VPS.
+
+On a Windows Shop server PC, sign in as a manager and open **POS > Settings** to refresh the installed printer list and change the server's receipt printer after installation. This page discovers queues on the Windows host. For a printer attached to a separate VPS-connected till, use **Manager > Printers & scanners** instead.
 
 For a VPS with one printer connected to a Windows Till PC, use the local receipt agent:
 1. In the online POS, open **Manager > Printers & scanners** and generate a one-time pairing code.

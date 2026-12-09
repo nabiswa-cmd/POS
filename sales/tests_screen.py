@@ -50,9 +50,20 @@ class SellPageTests(ScreenCase):
         for text in ("Authorized by", 'id="scan"', "Pay",
                      "Supervisor authorization", "Shift summary"):
             self.assertIn(text, html)
+        self.assertIn(".cartbox tbody tr:not(.sel):hover td{background:var(--btn)}", html)
         self.assertEqual((config["cashier"], config["authorized_by"]),
                          (self.cashier.display_name, self.supervisor.display_name))
         self.assertEqual(config["shortcuts"]["complete"], "F9")
+
+    def test_pos_navigation_includes_workspace_links(self):
+        cashier_page = self.c.get("/pos/sell/")
+        self.assertContains(cashier_page, 'href="/app/manager/"')
+        self.assertNotContains(cashier_page, 'href="/app/receiving/"')
+
+        CashierShift.objects.create(
+            till=self.till2, cashier=self.manager, authorized_by=self.supervisor, opening_float=D("0"))
+        manager_page = self.other_client(self.manager, till=2).get("/pos/sell/")
+        self.assertContains(manager_page, 'href="/app/receiving/"')
 
     def test_mobile_pay_uses_payment_method_selection_and_f8_explains_mpesa(self):
         html = self.c.get("/pos/sell/").content.decode()

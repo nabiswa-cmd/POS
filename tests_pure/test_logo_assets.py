@@ -58,7 +58,11 @@ class LogoAssetTests(unittest.TestCase):
             self.assertIn(needle, iss)
         self.assertIn('#define AppIconName "winespos-" + AppVersion + ".ico"', iss)
         self.assertIn('DestName: "{#AppIconName}"', iss)
-        self.assertEqual(iss.count('IconFilename: "{app}\\{#AppIconName}"'), 6)   # all six shortcuts use the versioned icon
+        self.assertEqual(iss.count('IconFilename: "{app}\\{#AppIconName}"'), 2)
+        self.assertEqual(iss.count('Parameters: "pos"'), 3)  # Desktop, Start menu, and post-install launch
+        self.assertIn('Description: "Open POS"; Flags: postinstall nowait skipifsilent', iss)
+        self.assertIn('Name: "{commondesktop}\\Manager.lnk"', iss)
+        self.assertIn('Name: "{group}\\Stock Receiving.lnk"', iss)
 
 
 if __name__ == "__main__":

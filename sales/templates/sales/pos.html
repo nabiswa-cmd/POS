@@ -86,7 +86,7 @@ kbd{font:600 11px var(--sans);padding:1px 6px;border-radius:3px;background:var(-
 .cartbox th{position:sticky;top:0;z-index:1;padding:9px 12px;font-size:13px;font-weight:600;text-align:left;color:var(--text);background:var(--cart);border-bottom:2px solid var(--blue)}
 .cartbox td{padding:9px 12px;font-size:15px;font-weight:700;border-bottom:1px solid var(--line)}
 .cartbox th.num:nth-child(2),.cartbox td.num:nth-child(2){width:15%}.cartbox th.num:nth-child(3),.cartbox td.num:nth-child(3){width:17%}.cartbox th.num:nth-child(4),.cartbox td.num:nth-child(4){width:19%}
-.cartbox tbody tr{cursor:pointer}.cartbox tbody tr:hover td{background:var(--btn)}
+.cartbox tbody tr{cursor:pointer}.cartbox tbody tr:not(.sel):hover td{background:var(--btn)}
 .cartbox img.thumb{display:none}
 .num{text-align:right!important;font-variant-numeric:tabular-nums}
 .cartbox tr.sel td{background:var(--blue);color:#fff;border-color:var(--blue)}
@@ -424,6 +424,13 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
             <span class="sidebar-icon">▥</span>
             <span>Management</span>
         </a>
+
+        {% if can_receive_stock %}
+        <a class="sidebar-item" id="menu-receiving" href="/app/receiving/">
+            <span class="sidebar-icon">▣</span>
+            <span>Stock Receiving</span>
+        </a>
+        {% endif %}
 
         <div class="sidebar-label">PREFERENCES</div>
 

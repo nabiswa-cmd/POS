@@ -348,7 +348,8 @@ def pos_page(request):
                     .values_list("scanner_mode", flat=True).first()
                     or ReceiptAgentDevice.SCANNER_USB_CAMERA)
     return render(request, "sales/pos.html", {"shop_name": ShopSettings.load().shop_name,
-                                              "till_number": till_number, "scanner_mode": scanner_mode})
+                                              "till_number": till_number, "scanner_mode": scanner_mode,
+                                              "can_receive_stock": request.user.can("stock.receive")})
 
 
 def reprint_page(request, sale_id):

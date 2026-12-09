@@ -26,6 +26,25 @@ class LogoPageTests(BaseCase):
         self.assertLess(page.content.index(b'<main class="auth">'),
                         page.content.index(b'class="theme-toggle floating"'))
 
+    def test_area_switching_prompts_for_credentials_when_current_role_lacks_access(self):
+        manager_page = self.client.get("/app/manager/")
+        self.assertContains(manager_page, 'user.permissions.indexOf("dashboard.view")')
+        self.assertContains(manager_page, "Sign in with a manager or supervisor account to continue.")
+
+        receiving_page = self.client.get("/app/receiving/")
+        self.assertContains(receiving_page, 'user.permissions.indexOf("stock.receive")')
+        self.assertContains(receiving_page, "Sign in with a stock receiving account to continue.")
+
+    def test_mobile_sign_in_card_contains_inputs_and_theme_control(self):
+        page = self.client.get("/app/pos/")
+
+        self.assertContains(page, 'class="auth-topbar"')
+        self.assertContains(page, "box-sizing:border-box")
+        self.assertContains(page, "@media(max-width:520px)")
+        self.assertContains(page, "width:calc(100vw - 24px)")
+        self.assertContains(page, "position:static;order:1")
+        self.assertNotContains(page, "border-top:4px solid var(--a-red)")
+
     def test_manager_pages_show_the_header_logo_and_the_tab_icon(self):
         call_command("setup_shop", verbosity=0)
         self.client.force_login(self.manager)
@@ -36,7 +55,15 @@ class LogoPageTests(BaseCase):
         self.assertContains(page, "core/favicon.ico")
         self.assertContains(page, 'class="sidebar-brand"')
         self.assertNotContains(page, '<span class="brand-text">')
+        self.assertContains(page, '[data-theme="dark"] .brand-mark')
+        self.assertContains(page, "body.has-shell.nav-collapsed")
+        self.assertContains(page, 'aria-controls="workspace-nav"')
+        self.assertContains(page, 'classList.toggle("nav-collapsed")')
+        self.assertContains(page, "manager-nav-collapsed")
         self.assertContains(page, 'id="nav-close"')
+        self.assertContains(page, 'href="/app/pos/"')
+        self.assertContains(page, "Open POS")
+        self.assertNotContains(page, "border-top: 2px solid #a51e1f")
 
     def test_mobile_quick_nav_marks_the_current_products_or_stock_section(self):
         call_command("setup_shop", verbosity=0)

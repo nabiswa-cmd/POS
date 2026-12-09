@@ -37,14 +37,18 @@ Source: "pre_uninstall.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "verify_install.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "prereqs\*"; DestDir: "{app}\prereqs"; Flags: ignoreversion skipifsourcedoesntexist
 
+[InstallDelete]
+Type: files; Name: "{commondesktop}\Manager.lnk"
+Type: files; Name: "{commondesktop}\Stock Receiving.lnk"
+Type: files; Name: "{group}\Manager.lnk"
+Type: files; Name: "{group}\Stock Receiving.lnk"
+
 [Icons]
-; All roles get all three shortcuts; server-side permissions decide which screens each user can access.
 Name: "{commondesktop}\POS (Cashier)"; Filename: "{app}\WinesPOS.exe"; Parameters: "pos"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppIconName}"
-Name: "{commondesktop}\Manager"; Filename: "{app}\WinesPOS.exe"; Parameters: "manager"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppIconName}"
-Name: "{commondesktop}\Stock Receiving"; Filename: "{app}\WinesPOS.exe"; Parameters: "receiving"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppIconName}"
 Name: "{group}\POS (Cashier)"; Filename: "{app}\WinesPOS.exe"; Parameters: "pos"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppIconName}"
-Name: "{group}\Manager"; Filename: "{app}\WinesPOS.exe"; Parameters: "manager"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppIconName}"
-Name: "{group}\Stock Receiving"; Filename: "{app}\WinesPOS.exe"; Parameters: "receiving"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppIconName}"
+
+[Run]
+Filename: "{app}\WinesPOS.exe"; Parameters: "pos"; WorkingDir: "{app}"; Description: "Open POS"; Flags: postinstall nowait skipifsilent
 
 [UninstallRun]
 ; Removes the server and backup tasks. The shop's data in C:\ProgramData\WinesPOS is deliberately left alone.
