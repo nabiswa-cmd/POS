@@ -160,6 +160,23 @@ class ProductPermissionTests(CatalogCase):
         data.update(extra)
         return ProductForm(data, instance=self.product, user=self.manager)
 
+    def test_product_detail_and_related_product_pages_use_responsive_sections(self):
+        self.client.force_login(self.manager)
+        pages = (
+            (f"/manage/products/{self.product.pk}/", "Product details"),
+            (f"/manage/products/{self.product.pk}/selling-units/", "Available selling units"),
+            (f"/manage/stock/{self.product.pk}/", "Stock movements"),
+            (f"/manage/stock/{self.product.pk}/bottles/", "Bottle inventory"),
+        )
+
+        for path, heading in pages:
+            with self.subTest(path=path):
+                response = self.client.get(path)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'class="catalog-detail-page"')
+                self.assertContains(response, heading)
+
     def test_manager_can_delete_product_from_table_view(self):
         self.client.force_login(self.manager)
         response = self.client.get("/manage/products/")
