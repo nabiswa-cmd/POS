@@ -47,7 +47,10 @@ function Set-FileAcl($path, [string[]]$grants) {
 }
 function Lock-File($path, [bool]$usersMayRead) {
     $grants = @("*S-1-5-32-544:F", "*S-1-5-18:F")        # Administrators, SYSTEM (by SID: works on any Windows language)
-    if ($usersMayRead) { $grants += "*S-1-5-32-545:R" }  # Users
+    if ($usersMayRead) {
+        $grants += "*S-1-5-32-545:R"  # Users
+        $grants += "*S-1-5-11:R"      # Authenticated Users; these files contain only the server URL
+    }
     Set-FileAcl $path $grants
 }
 function Lock-ConfigDirectory($path) {
@@ -55,7 +58,8 @@ function Lock-ConfigDirectory($path) {
     if ($LASTEXITCODE -ne 0) { throw "Could not reset inherited permissions on '$path'." }
     & icacls $path /inheritance:r | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not disable inherited permissions on '$path'." }
-    & icacls $path /grant:r "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-545:RX" | Out-Null
+    # Authenticated users can traverse to the public client settings, but cannot read other config files.
+    & icacls $path /grant:r "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-545:RX" "*S-1-5-11:(X)" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not secure the configuration directory '$path'." }
 }
 function Stop-ExistingTask($name) {

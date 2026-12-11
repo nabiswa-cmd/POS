@@ -450,6 +450,8 @@ If you prefer a desktop program with its own window and a locked-down cashier sc
 2. Type the server address: `https://pos.yourdomain.com`.
 3. It adds a single desktop shortcut, **POS (Cashier)**. There is no database on this PC.
 
+Windows asks for administrator approval during installation so setup can configure the app's files and scheduled tasks. The POS itself runs as the signed-in user; it only needs read access to the non-secret server address, not administrator access to all files. If Windows reports access denied for `winespos-client.env`, rerun the current installer as administrator to repair its permissions.
+
 Build the installer as described in `WINDOWS_INSTALL.md`. *(Windows parts were not tested here.)*
 
 ## B3. Printers

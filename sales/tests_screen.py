@@ -71,6 +71,13 @@ class SellPageTests(ScreenCase):
         self.assertIn("Choose cash or M-PESA payment", self.c.get("/api/sales/config/").json()["actions"]["payment"])
         self.assertEqual(self.c.get("/api/sales/config/").json()["shortcuts"]["payment"], "F8")
 
+    def test_payment_and_more_dialogs_avoid_motion_and_intermediate_focus_jumps(self):
+        html = self.c.get("/pos/sell/").content.decode()
+        self.assertNotIn("backdrop-filter:blur", html)
+        self.assertNotIn("animation:pop", html)
+        self.assertIn("function closeDialog(d, restoreFocus)", html)
+        self.assertIn("closeDialog(d, false);", html)
+
     def test_mobile_search_and_cart_support_touch_without_keyboard(self):
         html = self.c.get("/pos/sell/").content.decode()
         self.assertIn('id="sr-close"', html)
