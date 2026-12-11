@@ -41,9 +41,19 @@ class LogoPageTests(BaseCase):
         self.assertContains(page, 'class="auth-topbar"')
         self.assertContains(page, "box-sizing:border-box")
         self.assertContains(page, "@media(max-width:520px)")
-        self.assertContains(page, "width:calc(100vw - 24px)")
+        self.assertContains(page, "width:calc(100% - 24px)")
         self.assertContains(page, "position:static;order:1")
+        self.assertContains(page, "viewport-fit=cover")
+        self.assertContains(page, "min-height:100dvh")
+        self.assertContains(page, "env(safe-area-inset-top)")
         self.assertNotContains(page, "border-top:4px solid var(--a-red)")
+
+    def test_pos_install_and_local_connection_controls_stay_hidden_until_needed(self):
+        page = self.client.get("/app/pos/")
+
+        self.assertContains(page, 'id="local-fallback-link" class="btn ghost" href="/offline/" hidden')
+        self.assertContains(page, 'id="pwa-install" class="ghost" data-pwa-install hidden')
+        self.assertContains(page, "body.auth [hidden]{display:none!important}")
 
     def test_manager_pages_show_the_header_logo_and_the_tab_icon(self):
         call_command("setup_shop", verbosity=0)

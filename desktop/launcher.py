@@ -6,7 +6,7 @@
 
 All modes load the same server and database; the shortcut only chooses the first page.
 The window can only show pages from the shop server, has no address bar or context
-menu, and the POS window is full-screen and cannot be closed by the cashier.
+menu, and opens in a normal resizable desktop window.
 """
 import argparse
 import os
@@ -56,7 +56,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Wines & Spirits POS desktop shell")
     parser.add_argument("--mode", choices=sorted(MODES), default="manager")
     parser.add_argument("--server", default=os.environ.get("WINESPOS_SERVER_URL", "http://127.0.0.1:8000"))
-    parser.add_argument("--allow-quit", action="store_true", help="Development only: Ctrl+Shift+Q closes the POS window.")
+    parser.add_argument("--allow-quit", action="store_true",
+                        help="Development only: add Ctrl+Shift+Q as a close shortcut.")
     args = parser.parse_args(argv)
 
     from PySide6.QtCore import QLockFile, QUrl, QUrlQuery, Qt, QTimer
@@ -172,10 +173,7 @@ def main(argv=None):
             preview.exec()
 
         def closeEvent(self, event):
-            if args.mode == "pos" and not args.allow_quit:
-                event.ignore()  # the cashier cannot close the POS window
-            else:
-                event.accept()
+            event.accept()
 
     # Windows groups taskbar buttons and picks their icon by an application id. Without our own id the window is
     # filed under the generic Python / launcher identity. Each screen gets its own id, so POS, Manager and Receiving
@@ -206,12 +204,21 @@ def main(argv=None):
         return 1
 
     window = Window()
+    screen = app.primaryScreen()
+    if screen is not None:
+        available = screen.availableGeometry()
+        width = min(1280, max(640, int(available.width() * 0.9)))
+        height = min(800, max(480, int(available.height() * 0.9)))
+        window.resize(width, height)
+        window.setMinimumSize(min(900, width), min(600, height))
+        window.move(available.center() - window.rect().center())
+    else:
+        window.resize(1200, 760)
+        window.setMinimumSize(900, 600)
+    window.show()
     if args.mode == "pos":
-        window.showFullScreen()
         if args.allow_quit:
             QShortcut(QKeySequence("Ctrl+Shift+Q"), window, activated=window.close)
-    else:
-        window.showMaximized()
     return app.exec()
 
 

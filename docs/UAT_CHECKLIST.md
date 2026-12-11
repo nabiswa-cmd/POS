@@ -39,7 +39,7 @@ Note on 17: the tests that check the sales screen's shortcut guide (`sales/tests
 - [ ] Online restore path on a separate clean PC: restore a known-good online backup, confirm the prior shop name/users/tills remain, check receipt printer settings, and verify sales/stock
 - [ ] Failure path: try a missing/incompatible backup and confirm setup stops, the installer reports failure, and no fresh-shop setup or partial database becomes active
 - [ ] Restart the PC. Without logging in to anything, the Manager shortcut opens the login screen within 2 minutes
-- [ ] Desktop shortcuts: POS opens full screen and a cashier cannot close it; Manager and Stock Receiving open maximised
+- [ ] Desktop shortcuts: POS, Manager and Stock Receiving open as centered, resizable windows with a standard title bar and close button
 - [ ] `WinesPOSAdmin.exe manage selfcheck` shows no FAIL (WARN for sandbox/second backup location is understood)
 - [ ] Manager > Backups > Back up now, then Check it: "is good"
 - [ ] **Restore drill**: make a backup, sell one item, stop the server, restore, start: the item is gone and the shift still works

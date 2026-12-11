@@ -47,6 +47,7 @@ kbd{font:600 11px var(--sans);padding:1px 6px;border-radius:3px;background:var(-
 .pill.owner{border-color:var(--ok);color:var(--ok)}.pill.bad{border-color:var(--bad);color:var(--bad);text-decoration:none}
 #conn:not(.bad)::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--ok)}
 .theme-toggle,#pwa-install{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:26px;min-width:30px;padding:0 8px;border:1px solid var(--line-strong);border-radius:4px;color:var(--text);cursor:pointer;font-size:12px}
+#local-fallback-link[hidden],#pwa-install[hidden]{display:none!important}
 .theme-toggle svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
 .theme-toggle .i-sun{display:none}[data-theme="dark"] .theme-toggle .i-moon{display:none}[data-theme="dark"] .theme-toggle .i-sun{display:block}
 
@@ -296,14 +297,14 @@ body.sidebar-open .menu-trigger span:nth-child(1){transform:translateY(7px) rota
 body.sidebar-open .menu-trigger span:nth-child(2){opacity:0}
 body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
 
-.sidebar-backdrop{position:fixed;inset:0;z-index:40;background:rgba(10,8,8,.6);backdrop-filter:blur(2px);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+.sidebar-backdrop{position:fixed;inset:0;z-index:40;background:rgba(10,8,8,.6);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
 .sidebar-backdrop.open{opacity:1;visibility:visible}
 
-.pos-sidebar{position:fixed;top:0;bottom:0;left:0;z-index:50;width:min(300px,86vw);display:flex;flex-direction:column;
+.pos-sidebar{position:fixed;top:0;bottom:0;left:0;z-index:50;width:min(300px,86vw);display:flex;flex-direction:column;pointer-events:none;
   background:#231f1e;color:#f1ead6;border-right:1px solid #4a4340;box-shadow:12px 0 40px rgba(0,0,0,.55);
   padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);
   transform:translateX(-102%);visibility:hidden;transition:transform .28s cubic-bezier(.22,.8,.3,1),visibility .28s}
-.pos-sidebar.open{transform:none;visibility:visible}
+.pos-sidebar.open{transform:none;visibility:visible;pointer-events:auto}
 
 .sidebar-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 16px 14px;border-bottom:1px solid #403836}
 .sidebar-brand{display:flex;align-items:center;gap:12px;min-width:0}
@@ -343,6 +344,31 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
 .k8-intelligence-side .ki-ai-tag{margin-left:auto}
 @media(max-width:720px){.k8-intel-launch{width:39px;min-width:39px;padding:0;justify-content:center}.k8-intel-launch span,.k8-intel-launch em{display:none}.k8-intel-launch svg{width:21px;height:21px}}
 
+@media(max-width:900px){
+  body.pos{min-height:100vh;min-height:100dvh}
+  .cartbox{max-height:42vh;max-height:42dvh}
+  .quick-mode #quick-products{height:var(--quick-products-height,46vh);height:var(--quick-products-height,46dvh)}
+}
+@media(max-width:600px){
+  .toolbar{display:grid;grid-template-columns:42px 40px minmax(0,1fr);grid-template-areas:"menu ai tabs" "search search search";gap:7px;align-items:center}
+  .toolbar .menu-trigger{grid-area:menu}
+  .toolbar .k8-intel-launch{grid-area:ai}
+  .toolbar .pos-tabs{grid-area:tabs;width:auto;min-width:0}
+  .toolbar .pos-tabs button{min-width:0;height:40px;padding:0 6px;font-size:12px}
+  .toolbar .sbox{grid-area:search;width:100%;min-width:0}
+  .bar{padding-top:max(6px,env(safe-area-inset-top));padding-right:max(8px,env(safe-area-inset-right));padding-left:max(8px,env(safe-area-inset-left))}
+  .bar button,.bar #power,.theme-toggle,#pwa-install{min-height:38px}
+  .right{padding-bottom:max(16px,env(safe-area-inset-bottom))}
+  #quick-products{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .veil{align-items:flex-start;overflow-y:auto;padding:max(12px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+  .dlg{width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);margin:auto 0}
+  .dlg .btns{flex-wrap:wrap}
+}
+@media(max-width:360px){
+  .toolbar{grid-template-columns:38px 38px minmax(0,1fr);gap:5px}
+  .bar{gap:4px}
+  .right{padding-right:5px;padding-left:5px}
+}
 </style>
 </head>
 
@@ -472,7 +498,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
     </nav>
     <div class="sbox">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
-      <input id="scan" autofocus autocomplete="off" spellcheck="false" aria-label="Scan or type a product code. Use 3*code for a quantity."
+      <input id="scan" autocomplete="off" spellcheck="false" aria-label="Scan or type a product code. Use 3*code for a quantity."
              placeholder="Scan barcode or type a code (3*code for quantity)">
       <button type="button" id="cam-btn" class="ghost cs-btn camera-icon-btn" aria-label="Scan with camera" title="Scan with camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
       <input id="quick-search" type="search" autocomplete="off" spellcheck="false" aria-label="Search or scan products to filter the product list"
@@ -635,7 +661,8 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
   function fmt(x) { var n = Number(x); if (!isFinite(n)) return "0.00"; return n.toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function say(text, kind) { var m = $("msg"); m.textContent = text || ""; m.className = kind || ""; }
-  function focusScan() { if (!S.stack.length) { (document.body.classList.contains("quick-mode") ? $("quick-search") : $("scan")).focus(); } }
+  function isCoarsePointer() { return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches); }
+  function focusScan() { if (!S.stack.length && !isCoarsePointer()) { (document.body.classList.contains("quick-mode") ? $("quick-search") : $("scan")).focus(); } }
   function lockPos() {
     if (!S.cfg || S.busy || S.stack.length) return;
     api("POST", "/api/pos/lock/", {}).then(function (r) {
@@ -1986,11 +2013,26 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
     openBtn.setAttribute("aria-expanded", "true");
     if (closeBtn) closeBtn.focus();
   }
-  function closeMenu(restoreFocus) {
+  function closeMenu(restoreFocus, afterClose) {
+    var wasOpen = isOpen();
     sb.classList.remove("open"); bd.classList.remove("open");
     document.body.classList.remove("sidebar-open");
     openBtn.setAttribute("aria-expanded", "false");
     if (restoreFocus !== false) focusSale();
+    if (typeof afterClose !== "function") return;
+    if (!wasOpen) { afterClose(); return; }
+    var timeout;
+    function finish(event) {
+      if (event && (event.target !== sb || event.propertyName !== "transform")) return;
+      sb.removeEventListener("transitionend", transitionEnded);
+      window.clearTimeout(timeout);
+      afterClose();
+    }
+    function transitionEnded(event) {
+      if (event.propertyName === "transform") finish(event);
+    }
+    sb.addEventListener("transitionend", transitionEnded);
+    timeout = window.setTimeout(finish, 350);
   }
 
   openBtn.setAttribute("aria-expanded", "false");
@@ -2008,8 +2050,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
     if (!item) return;
     var action = item.getAttribute("data-act");
     if (action) {
-      closeMenu(false);
-      setTimeout(function () { if (window.posRun) window.posRun(action); }, 60);
+      closeMenu(false, function () { if (window.posRun) window.posRun(action); });
     } else if (item.id === "sidebar-theme") {
       var t = document.querySelector("[data-theme-toggle]");
       if (t) t.click();

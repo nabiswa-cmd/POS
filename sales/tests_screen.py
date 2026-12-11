@@ -84,6 +84,15 @@ class SellPageTests(ScreenCase):
         self.assertIn("pos-more-grid", html)
         self.assertIn("Enable unrestricted selling", html)
 
+    def test_mobile_pos_toolbar_and_quick_products_fit_narrow_viewports(self):
+        html = self.c.get("/pos/sell/").content.decode()
+        self.assertIn("viewport-fit=cover", html)
+        self.assertIn('grid-template-areas:"menu ai tabs" "search search search"', html)
+        self.assertIn("min-height:100dvh", html)
+        wide_grid = html.index("#quick-products{grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:12px;padding:2px}")
+        mobile_grid = html.rindex("#quick-products{grid-template-columns:repeat(2,minmax(0,1fr))}")
+        self.assertGreater(mobile_grid, wide_grid)
+
     def test_quick_sell_tab_has_live_search_products_and_shared_sale_controls(self):
         html = self.c.get("/pos/sell/").content.decode()
         for marker in ('id="quick-tab"', 'id="quick-search"', 'id="quick-products"',
@@ -160,11 +169,17 @@ class SellPageTests(ScreenCase):
 
     def test_scanner_and_lock_controls_are_available_on_the_active_pos_page(self):
         html = self.c.get("/pos/sell/").content.decode()
-        self.assertIn('id="scan" autofocus', html)
+        self.assertIn('id="scan" autocomplete="off"', html)
+        self.assertNotIn('id="scan" autofocus', html)
         self.assertIn('id="lock-pos"', html)
         self.assertIn("Ctrl+Alt+L", html)
         self.assertIn('/api/pos/lock/', html)
         self.assertIn('e.key === "Enter"', html)
+
+    def test_mobile_pos_does_not_automatically_focus_the_scan_field(self):
+        html = self.c.get("/pos/sell/").content.decode()
+        self.assertIn('function isCoarsePointer() { return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches); }', html)
+        self.assertIn('if (!S.stack.length && !isCoarsePointer())', html)
 
     def test_every_element_and_endpoint_the_script_uses_exists(self):
         html = self.c.get("/pos/sell/").content.decode()
@@ -395,6 +410,7 @@ class ReceiptAsTheScreenUsesItTests(ScreenCase):
         self.assertIn('data-act="retrieve"', page)
         self.assertIn("Search M-PESA code", page)
         self.assertIn("Send STK push", page)
+        self.assertIn("#local-fallback-link[hidden],#pwa-install[hidden]{display:none!important}", page)
 
     def test_shift_summary_fields_the_screen_shows(self):
         self.sell()
