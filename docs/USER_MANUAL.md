@@ -12,7 +12,7 @@ Keyboard keys are written like **F9**. "Password or PIN" means either one: staff
 | Person | Can do (by default) | Cannot do |
 |---|---|---|
 | **Owner (manager)** | Everything. Needs **no approval** for anything. Also uses the Django admin (settings). Sees profit. | Nothing is blocked. Every action is still written to the audit log under their name. |
-| **Supervisor** | Authorizes cashiers to open a till. Approves restricted actions (below). Sees all sales and cash-ups. Closes a till for a cashier who left. Reprints receipts. Sales reports. | Cannot reopen a closed shift, record expenses, see profit, or decide on unused M-PESA payments, unless the owner adds those rights to the role. |
+| **Supervisor** | Authorizes cashiers to open a till. Approves restricted actions (below). Sees all sales and cash-ups. Closes a till for a cashier who left. Reprints receipts and can open the cash drawer. Sales reports. | Cannot reopen a closed shift, record expenses, see profit, or decide on unused M-PESA payments, unless the owner adds those rights to the role. |
 | **Cashier** | Sells (cash and M-PESA), holds and retrieves sales, asks for refunds, sees their own sales, closes their own till. | Cannot remove a scanned item, void a sale, change a price, give a big discount, approve a refund, or reach the manager screens, without a supervisor. |
 | **Receiving clerk** | Receives stock from suppliers; sees products and stock. | Cannot change prices or see money screens. |
 
@@ -93,6 +93,7 @@ A customer's **sale number** is printed on the receipt, along with the customer'
 - **Hold (F5)** when a customer steps away; **retrieve (F6)** when they return. A till **cannot be closed** while a sale is on hold or in progress.
 - **Discount (F7)** on the chosen line: up to the shop's ordinary limit (5% by default) needs nothing more. A bigger discount, or one that takes the price below the product's minimum, needs a supervisor.
 - **Remove a line, void a sale, change a price:** the screen asks for a supervisor (see 3.5).
+- **Open cash drawer:** a supervisor or owner can choose **More > Open cash drawer**. Confirming sends the standard ESC/POS pin-2 pulse to the configured receipt printer; the request is recorded in the audit log. It does not create a sale or cash movement.
 
 ### 3.5 When the screen asks for a supervisor
 
@@ -174,7 +175,7 @@ Do these once, in this order. The system is set up with the owner account, three
 
 1. **Shop details.** Django admin (`/admin/`, same owner login) > **Shop settings**: shop name, address, phone, email, **KRA PIN**, currency, **VAT** (leave off until you are VAT registered; the standard rate is 16%), **POS opening policy** (section 2), and **Receiving requires approval** (if ticked, deliveries wait for a supervisor before stock changes).
    - **Costing method** (weighted average or FIFO): choose it now. **It locks after the first sale** and cannot change after that.
-2. **Receipt settings:** paper width (80 mm or 58 mm) and, only for a Windows shop-server PC with its own attached printer, the exact printer name. For a VPS-connected till printer, use **Printers & scanners** to generate an installer code, pair the Till PC, then assign its discovered queue and scanner mode to a till. Otherwise leave the server printer name blank for each device's local print dialog.
+2. **Receipt settings:** paper width (80 mm or 58 mm) and, only for a Windows shop-server PC with its own attached printer, the exact printer name. A cash drawer must be connected to an ESC/POS-compatible receipt printer's drawer port. For a VPS-connected till printer, use **Printers & scanners** to generate an installer code, pair the Till PC, then assign its discovered queue and scanner mode to a till. Otherwise leave the server printer name blank for each device's local print dialog.
 3. **Staff.** **Manager > Staff**: for each person enter username, first and last name, **Staff role** (Cashier, Supervisor, Receiving Clerk), a **password** (at least 8 characters) and optionally a **POS PIN** (4 to 8 digits). Give everyone **their own** account.
 4. **Categories & brands** and **Suppliers** (name, contact, phone, email, address, KRA PIN).
 5. **Products.** **Manager > Products > add** (section 8.1).
@@ -192,6 +193,10 @@ Do these once, in this order. The system is set up with the owner account, three
 - **Barcodes:** open the product and add the barcode (scan it into the box). A product can have several.
 - **Packs:** add a carton or case (name, units per pack, selling price). Scanning a carton barcode sells or receives the right number of bottles.
 - **Selling units:** for measures (Tot, Double Tot, Half Bottle).
+- **Quick price edits:** users with product and price permissions can select **Edit** beside a listed selling price, save it in place, and continue without opening the product.
+- **Bulk actions:** select individual products or **Select this page**. Your selection is kept while paging or filtering; use **Clear selection** when starting a different job. The toolbar offers permitted actions for setting buying or selling prices, setting a gross margin or fixed profit per unit, changing selling prices by a percentage or amount, updating stock, assigning shelves, and changing product status. Bulk operations succeed or fail together.
+- A gross margin uses the buying cost and calculates `selling price = buying cost / (1 - margin)`. Products with a zero or missing buying cost are listed as a blocking error; set their buying price before retrying. Prices are rounded to cents.
+- Bulk stock updates are recorded as normal stock adjustments and appear in stock history. A supervisor approval may be required for each selected product, as on a single-product adjustment. Delete means deactivate: sales, stock, and audit history are retained.
 - If the shop turns on online barcode lookup, an unknown scanned barcode can create an **inactive** product for you to review, price and activate. See `HARDWARE_SCANNER.md`.
 
 ### 8.2 Stock

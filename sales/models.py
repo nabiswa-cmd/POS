@@ -582,12 +582,15 @@ class RefundItem(models.Model):
 class ReceiptPrintJob(models.Model):
     QUEUED, PRINTING, PRINTED, FAILED = "QUEUED", "PRINTING", "PRINTED", "FAILED"
     STATUS = [(QUEUED, "Queued"), (PRINTING, "Printing"), (PRINTED, "Printed"), (FAILED, "Failed")]
-    ORIGINAL, DUPLICATE = "ORIGINAL", "DUPLICATE"
-    KIND = [(ORIGINAL, "Original"), (DUPLICATE, "Duplicate")]
+    ORIGINAL, DUPLICATE, DRAWER = "ORIGINAL", "DUPLICATE", "DRAWER"
+    KIND = [(ORIGINAL, "Original"), (DUPLICATE, "Duplicate"), (DRAWER, "Cash drawer")]
     SERVER, LOCAL_AGENT = "SERVER", "LOCAL_AGENT"
     TARGET = [(SERVER, "Server printer"), (LOCAL_AGENT, "Till printer agent")]
 
-    sale = models.ForeignKey(Sale, on_delete=models.PROTECT, related_name="receipt_print_jobs")
+    sale = models.ForeignKey(
+        Sale, null=True, blank=True, on_delete=models.PROTECT, related_name="receipt_print_jobs")
+    till = models.ForeignKey("tills.Till", null=True, blank=True, on_delete=models.PROTECT,
+                             related_name="receipt_print_jobs")
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
                                       related_name="receipt_print_jobs")
     kind = models.CharField(max_length=9, choices=KIND)
@@ -602,6 +605,15 @@ class ReceiptPrintJob(models.Model):
 
     class Meta:
         ordering = ["created_at", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(Q(sale__isnull=False, till__isnull=True)
+                           | Q(sale__isnull=True, till__isnull=False)),
+                name="receipt_print_job_sale_or_till",
+            ),
+        ]
 
     def __str__(self):
+        if self.kind == self.DRAWER:
+            return f"Cash drawer command for {self.till}"
         return f"{self.kind.title()} receipt for {self.sale}"

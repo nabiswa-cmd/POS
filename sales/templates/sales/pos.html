@@ -1569,6 +1569,33 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
     };
   }
 
+  function watchCashDrawerJob(jobId) {
+    var checks = 0;
+    function check() {
+      api("GET", "/api/sales/receipt/jobs/" + jobId + "/").then(function (job) {
+        if (!job.ok) { say(job.error || "Could not check the cash drawer command.", "err"); return; }
+        if (job.status === "PRINTED") { say("Cash drawer pulse sent to the printer.", "ok"); return; }
+        if (job.status === "FAILED") {
+          say("Cash drawer command failed: " + (job.error || "Check the printer and drawer connection."), "err");
+          return;
+        }
+        if (++checks >= 20) { say("Cash drawer command is queued and still processing.", "ok"); return; }
+        setTimeout(check, 1000);
+      });
+    }
+    say("Cash drawer command queued...", "ok");
+    check();
+  }
+
+  function openCashDrawer() {
+    confirmBox("Open the cash drawer without recording a sale? This request will be recorded.", function () {
+      api("POST", "/api/sales/drawer/open/", {}).then(function (r) {
+        if (!r.ok) { say(r.error || "Could not open the cash drawer.", "err"); return; }
+        watchCashDrawerJob(r.print_job_id);
+      });
+    });
+  }
+
   function moreMenu() {
     var items = [];
     Object.keys(S.cfg.actions).forEach(function (action) {
@@ -1577,6 +1604,9 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
           '<span>' + esc(S.cfg.actions[action]) + '</span><kbd>' + esc(S.cfg.shortcuts[action]) + '</kbd></button>');
       }
     });
+    if (S.cfg.can.cash_drawer) {
+      items.push('<button type="button" class="ghost" data-more-action="drawer"><span>Open cash drawer</span><kbd>Supervisor</kbd></button>');
+    }
     items.push('<button type="button" class="ghost" data-more-action="unrestricted">' +
       '<span>' + (S.cfg.unrestricted_selling ? "Turn unrestricted selling OFF" : "Enable unrestricted selling") +
       '</span><kbd>' + (S.cfg.unrestricted_selling ? "ON" : "OFF") + '</kbd></button>');
@@ -1629,6 +1659,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
   var ACTIONS = { help: help, search: search, scan: function () { var input = document.body.classList.contains("quick-mode") ? $("quick-search") : $("scan"); input.focus(); input.select(); }, quantity: changeQty, hold: hold, retrieve: retrieve,
                   discount: discount, payment: payment, complete: complete, print: printMenu, shift: shiftSummary, approval: approvalMenu, customer: customer,
                   refund: refundMenu, more: moreMenu,
+                  drawer: openCashDrawer,
                   remove: removeSelected, price: changePrice, "void": voidSale, lock: lockPos,
                   cash: function () { if (!items().length) { say("The sale is empty. Scan a product first.", "err"); return; } complete(); },
                   card: function () { if (!items().length) { say("The sale is empty. Scan a product first.", "err"); return; } cardNotReady(); },

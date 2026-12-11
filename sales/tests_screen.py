@@ -7,7 +7,7 @@ from unittest.mock import patch
 from django.test import Client
 from django.urls import resolve
 
-from core.models import ShopSettings
+from core.models import AuditLog, ShopSettings
 from tills.models import CashierShift
 
 from . import printing, rules
@@ -261,6 +261,79 @@ class ReceiptAsTheScreenUsesItTests(ScreenCase):
         printing.finish_receipt_print_job(job.pk, error="Printer is offline.")
         job.refresh_from_db()
         self.assertEqual((job.status, job.error), (ReceiptPrintJob.FAILED, "Printer is offline."))
+
+    def test_printer_worker_dispatches_drawer_jobs_as_raw_commands(self):
+        with patch("desktop.printers.open_cash_drawer") as open_drawer, \
+                patch("sales.printing.print_receipt_payload") as print_receipt:
+            printing.print_job(ReceiptPrintJob.DRAWER, {}, "Till printer")
+        open_drawer.assert_called_once_with("Till printer")
+        print_receipt.assert_not_called()
+
+        with patch("sales.printing.print_receipt_payload") as print_receipt:
+            printing.print_job(ReceiptPrintJob.ORIGINAL, {"lines": ["Receipt"]}, "Till printer")
+        print_receipt.assert_called_once_with({"lines": ["Receipt"]}, "Till printer")
+
+    def test_cash_drawer_open_is_permission_gated_and_requires_a_printer(self):
+        self.assertFalse(self.c.get("/api/sales/config/").json()["can"]["cash_drawer"])
+        denied = post(self.c, "/api/sales/drawer/open/")
+        self.assertEqual(denied.status_code, 403)
+        self.assertFalse(ReceiptPrintJob.objects.exists())
+
+        CashierShift.objects.create(
+            till=self.till2,
+            cashier=self.manager,
+            authorized_by=self.manager,
+            opening_float=D("0"),
+        )
+        manager_client = self.other_client(self.manager, till=2)
+        self.assertTrue(manager_client.get("/api/sales/config/").json()["can"]["cash_drawer"])
+        with patch("sales.printing.receipt_agent_enabled", return_value=False), \
+                patch("sales.printing.configured_printer", return_value=""):
+            unavailable = post(manager_client, "/api/sales/drawer/open/")
+        self.assertEqual(unavailable.status_code, 400)
+        self.assertFalse(ReceiptPrintJob.objects.exists())
+
+    def test_manager_cash_drawer_open_queues_and_audits_a_till_printer_job(self):
+        CashierShift.objects.create(
+            till=self.till2,
+            cashier=self.manager,
+            authorized_by=self.manager,
+            opening_float=D("0"),
+        )
+        manager_client = self.other_client(self.manager, till=2)
+        with patch("sales.printing.receipt_agent_enabled", return_value=False), \
+                patch("sales.printing.configured_printer", return_value="Till receipt printer"):
+            response = post(manager_client, "/api/sales/drawer/open/").json()
+
+        self.assertTrue(response["ok"])
+        job = ReceiptPrintJob.objects.get(pk=response["print_job_id"])
+        self.assertEqual(
+            (job.kind, job.status, job.target, job.sale_id, job.till_id),
+            (ReceiptPrintJob.DRAWER, ReceiptPrintJob.QUEUED, ReceiptPrintJob.SERVER, None, self.till2.pk),
+        )
+        audit_entry = AuditLog.objects.get(action="cash_drawer.open_requested")
+        self.assertEqual((audit_entry.actor, audit_entry.till_number), (self.manager, self.till2.number))
+        self.assertEqual(
+            manager_client.get(f"/api/sales/receipt/jobs/{job.pk}/").json()["status"],
+            ReceiptPrintJob.QUEUED,
+        )
+
+    def test_cash_drawer_queues_to_the_till_agent_without_a_server_printer(self):
+        CashierShift.objects.create(
+            till=self.till2,
+            cashier=self.manager,
+            authorized_by=self.manager,
+            opening_float=D("0"),
+        )
+        manager_client = self.other_client(self.manager, till=2)
+        with patch("sales.printing.receipt_agent_enabled", return_value=True), \
+                patch("sales.printing.configured_printer", return_value=""):
+            response = post(manager_client, "/api/sales/drawer/open/").json()
+
+        self.assertTrue(response["ok"])
+        job = ReceiptPrintJob.objects.get(pk=response["print_job_id"])
+        self.assertEqual((job.kind, job.target, job.till_id),
+                         (ReceiptPrintJob.DRAWER, ReceiptPrintJob.LOCAL_AGENT, self.till2.pk))
 
     def test_checkout_answer_has_what_the_done_box_shows(self):
         done = self.sell()

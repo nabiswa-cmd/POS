@@ -319,6 +319,227 @@ class ProductPermissionTests(CatalogCase):
         self.assertNotIn("stock_qty", ProductForm(user=self.manager).fields)
 
 
+class BulkProductManagementTests(CatalogCase):
+    bulk_url = "/api/catalog/products/bulk/"
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.manager)
+
+    def bulk(self, action, products=None, **fields):
+        payload = {"action": action, "product_ids": products or [self.product.pk]}
+        payload.update(fields)
+        return self.post(self.bulk_url, payload)
+
+    def test_quick_price_editor_saves_and_audits_without_product_detail_navigation(self):
+        listing = self.client.get("/manage/products/")
+        self.assertContains(listing, "Edit selling price")
+        self.assertContains(listing, f"/api/catalog/products/{self.product.pk}/price/")
+
+        response = self.post(f"/api/catalog/products/{self.product.pk}/price/",
+                             {"selling_price": "3750.25"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["selling_price"], "3750.25")
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.selling_price, Decimal("3750.25"))
+        audit_entry = AuditLog.objects.get(action="product.price_changed")
+        self.assertEqual(audit_entry.previous_value["selling_price"], "3500.00")
+        self.assertEqual(audit_entry.new_value["selling_price"], "3750.25")
+
+    def test_quick_price_editor_rejects_price_below_product_minimum(self):
+        self.product.min_selling_price = Decimal("3000")
+        self.product.save(update_fields=["min_selling_price"])
+
+        response = self.post(f"/api/catalog/products/{self.product.pk}/price/",
+                             {"selling_price": "2999.99"})
+
+        self.assertEqual(response.status_code, 400)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.selling_price, Decimal("3500.00"))
+
+    def test_bulk_buying_prices_update_selected_products_and_audit_each(self):
+        second = make_product("Bulk whisky", "BULK-1")
+
+        response = self.bulk("set_buying_price", [self.product.pk, second.pk], value="2100.1250")
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["updated"], 2)
+        self.product.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(self.product.buying_cost, Decimal("2100.1250"))
+        self.assertEqual(second.buying_cost, Decimal("2100.1250"))
+        self.assertEqual(AuditLog.objects.filter(action="product.cost_changed").count(), 2)
+
+    def test_percentage_margin_uses_buying_cost_and_rounds_to_cents(self):
+        second = make_product("Margin whisky", "MARGIN-1", cost="100.01")
+
+        response = self.bulk("percentage_margin", [self.product.pk, second.pk], value="20")
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.product.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(self.product.selling_price, Decimal("3000.00"))
+        self.assertEqual(second.selling_price, Decimal("125.01"))
+
+    def test_margin_rejects_missing_buying_cost_without_partial_updates(self):
+        no_cost = make_product("No buying cost", "NO-COST", cost="0")
+
+        response = self.bulk("percentage_margin", [self.product.pk, no_cost.pk], value="25")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("No buying cost", response.json()["error"])
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.selling_price, Decimal("3500.00"))
+
+    def test_fixed_margin_and_fixed_price_adjustment_are_supported(self):
+        response = self.bulk("fixed_margin", value="100")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.selling_price, Decimal("2500.00"))
+
+        response = self.bulk("increase_selling_price", mode="fixed", value="25")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.selling_price, Decimal("2525.00"))
+
+        response = self.bulk("increase_selling_price", mode="percent", value="10")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.selling_price, Decimal("2777.50"))
+
+        response = self.bulk("decrease_selling_price", mode="percent", value="10")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.selling_price, Decimal("2499.75"))
+
+    def test_bulk_selection_controls_render_for_product_managers(self):
+        response = self.client.get("/manage/products/")
+
+        self.assertContains(response, 'id="select-all-page"')
+        self.assertContains(response, 'data-selection-count')
+        self.assertContains(response, 'value="percentage_margin"')
+        self.assertContains(response, 'value="stock"')
+        self.assertContains(response, 'value="shelf"')
+        self.assertContains(response, 'value="delete"')
+
+    def test_bulk_status_and_delete_preserve_product_history(self):
+        second = make_product("Second status product", "STATUS-1", active=False)
+
+        response = self.bulk("activate", [self.product.pk, second.pk])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.product.refresh_from_db()
+        second.refresh_from_db()
+        self.assertTrue(self.product.active)
+        self.assertTrue(second.active)
+
+        response = self.bulk("delete", [self.product.pk, second.pk])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.product.refresh_from_db()
+        second.refresh_from_db()
+        self.assertFalse(self.product.active)
+        self.assertFalse(second.active)
+        self.assertEqual(AuditLog.objects.filter(action="product.deactivated").count(), 2)
+
+    def test_bulk_stock_writes_movements_and_prevents_partial_reduction(self):
+        from inventory import services as stock_services
+        from inventory.models import StockMovement
+
+        added = self.bulk("stock", mode="add", value=5)
+        self.assertEqual(added.status_code, 200, added.content)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_qty, 5)
+        self.assertEqual(StockMovement.objects.filter(product=self.product).count(), 1)
+
+        reduced = self.bulk("stock", mode="reduce", value=2)
+        self.assertEqual(reduced.status_code, 200, reduced.content)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_qty, 3)
+        self.assertEqual(list(StockMovement.objects.filter(product=self.product).order_by("pk")
+                              .values_list("quantity", flat=True)), [5, -2])
+
+        second = make_product("Short stock", "SHORT-1")
+        stock_services.adjust_stock(product_id=self.product.pk, movement_type="ADJUST", quantity=5,
+                                    user=self.manager, reason="test setup")
+        before = StockMovement.objects.filter(product=self.product).count()
+        failed = self.bulk("stock", [self.product.pk, second.pk], mode="reduce", value=4)
+        self.assertEqual(failed.status_code, 400)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_qty, 8)
+        self.assertEqual(StockMovement.objects.filter(product=self.product).count(), before)
+        self.assertEqual(StockMovement.objects.filter(product=second).count(), 0)
+
+    def test_bulk_stock_set_and_invalid_quantities(self):
+        set_stock = self.bulk("stock", mode="set", value=7)
+        self.assertEqual(set_stock.status_code, 200, set_stock.content)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_qty, 7)
+
+        invalid = self.bulk("stock", mode="add", value=0)
+        self.assertEqual(invalid.status_code, 400)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_qty, 7)
+
+    def test_bulk_stock_uses_existing_supervisor_approval_per_product(self):
+        from accounts.models import Role, RolePermission, User
+        from inventory.models import StockMovement
+
+        role = Role.objects.create(name="Bulk stock operator")
+        RolePermission.objects.bulk_create([
+            RolePermission(role=role, code="products.view"),
+            RolePermission(role=role, code="stock.adjust"),
+        ])
+        operator = User(username="bulk-operator", role=role)
+        operator.set_password("Operator-pass-1")
+        operator.save()
+        second = make_product("Approved stock product", "APPROVED-1")
+        self.client.force_login(operator)
+
+        response = self.bulk("stock", [self.product.pk, second.pk], mode="add", value=2,
+                             approver_username="boss", approver_secret="Str0ng-pass!")
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(StockMovement.objects.filter(user=operator).count(), 2)
+        self.assertEqual(StockMovement.objects.filter(approved_by=self.manager).count(), 2)
+        self.product.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual((self.product.stock_qty, second.stock_qty), (2, 2))
+
+    def test_bulk_shelf_assignment_records_transfer_history(self):
+        second = make_product("Shelf whisky", "SHELF-1")
+        shelf = Shelf.objects.create(code="B8", name="Back wall")
+
+        response = self.bulk("shelf", [self.product.pk, second.pk], shelf_id=shelf.pk)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["updated"], 2)
+        self.product.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual((self.product.shelf_id, second.shelf_id), (shelf.pk, shelf.pk))
+        self.assertEqual(ShelfTransfer.objects.count(), 2)
+
+    def test_bulk_operation_rejects_invalid_or_duplicate_product_ids(self):
+        duplicate = self.bulk("deactivate", [self.product.pk, self.product.pk])
+        missing = self.bulk("deactivate", [self.product.pk, 99999999])
+
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertEqual(missing.status_code, 400)
+        self.product.refresh_from_db()
+        self.assertTrue(self.product.active)
+
+    def test_cashier_cannot_use_bulk_or_quick_price_endpoints(self):
+        self.client.force_login(self.cashier)
+
+        bulk = self.bulk("deactivate")
+        quick = self.post(f"/api/catalog/products/{self.product.pk}/price/", {"selling_price": "1"})
+
+        self.assertEqual(bulk.status_code, 403)
+        self.assertEqual(quick.status_code, 403)
+        self.product.refresh_from_db()
+        self.assertTrue(self.product.active)
+        self.assertEqual(self.product.selling_price, Decimal("3500.00"))
+
+
 class ShelfTests(CatalogCase):
     def test_moves_are_recorded_and_unchanged_moves_are_ignored(self):
         a, b = Shelf.objects.create(code="a1", name="Whisky"), Shelf.objects.create(code="B2", name="Beer")

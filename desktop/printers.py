@@ -7,7 +7,11 @@ With WINESPOS_RECEIPT_PRINTER set, the POS window prints receipts straight to th
 Without it, the normal Windows print dialog appears (works with any printer).
 """
 import argparse
+import os
 import sys
+
+
+DRAWER_PULSE = b"\x1b\x70\x00\x19\xfa"
 
 
 def list_printers():
@@ -28,6 +32,72 @@ def test_print(name):
     painter.drawText(100, 200, "WINES & SPIRITS POS")
     painter.drawText(100, 400, "Printer test: if you can read this, receipts will print.")
     painter.end()
+
+
+def open_cash_drawer(printer_name):
+    if not isinstance(printer_name, str) or not printer_name.strip() or "\x00" in printer_name:
+        raise ValueError("A valid receipt printer name is required to open the cash drawer.")
+    if os.name != "nt":
+        raise RuntimeError("Cash drawer pulses are supported only by the Windows receipt-printer service.")
+
+    import ctypes
+    from ctypes import wintypes
+
+    class DocInfo1(ctypes.Structure):
+        _fields_ = [("pDocName", wintypes.LPWSTR), ("pOutputFile", wintypes.LPWSTR),
+                    ("pDatatype", wintypes.LPWSTR)]
+
+    winspool = ctypes.WinDLL("winspool.drv", use_last_error=True)
+    winspool.OpenPrinterW.argtypes = [wintypes.LPWSTR, ctypes.POINTER(wintypes.HANDLE), ctypes.c_void_p]
+    winspool.OpenPrinterW.restype = wintypes.BOOL
+    winspool.StartDocPrinterW.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(DocInfo1)]
+    winspool.StartDocPrinterW.restype = wintypes.DWORD
+    winspool.StartPagePrinter.argtypes = [wintypes.HANDLE]
+    winspool.StartPagePrinter.restype = wintypes.BOOL
+    winspool.WritePrinter.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD,
+                                      ctypes.POINTER(wintypes.DWORD)]
+    winspool.WritePrinter.restype = wintypes.BOOL
+    winspool.EndPagePrinter.argtypes = [wintypes.HANDLE]
+    winspool.EndPagePrinter.restype = wintypes.BOOL
+    winspool.EndDocPrinter.argtypes = [wintypes.HANDLE]
+    winspool.EndDocPrinter.restype = wintypes.BOOL
+    winspool.ClosePrinter.argtypes = [wintypes.HANDLE]
+    winspool.ClosePrinter.restype = wintypes.BOOL
+
+    handle = wintypes.HANDLE()
+    if not winspool.OpenPrinterW(printer_name.strip(), ctypes.byref(handle), None):
+        raise ctypes.WinError(ctypes.get_last_error(), "Could not open the configured receipt printer.")
+
+    document_started = False
+    page_started = False
+    try:
+        info = DocInfo1("WinesPOS cash drawer", None, "RAW")
+        if not winspool.StartDocPrinterW(handle, 1, ctypes.byref(info)):
+            raise ctypes.WinError(ctypes.get_last_error(), "Could not start a cash drawer printer job.")
+        document_started = True
+        if not winspool.StartPagePrinter(handle):
+            raise ctypes.WinError(ctypes.get_last_error(), "Could not start a cash drawer printer page.")
+        page_started = True
+        payload = ctypes.create_string_buffer(DRAWER_PULSE)
+        written = wintypes.DWORD()
+        if not winspool.WritePrinter(handle, payload, len(DRAWER_PULSE), ctypes.byref(written)):
+            raise ctypes.WinError(ctypes.get_last_error(), "Could not send the cash drawer pulse.")
+        if written.value != len(DRAWER_PULSE):
+            raise RuntimeError("The printer accepted only part of the cash drawer pulse.")
+        if not winspool.EndPagePrinter(handle):
+            page_started = False
+            raise ctypes.WinError(ctypes.get_last_error(), "Could not finish the cash drawer printer page.")
+        page_started = False
+        if not winspool.EndDocPrinter(handle):
+            document_started = False
+            raise ctypes.WinError(ctypes.get_last_error(), "Could not finish the cash drawer printer job.")
+        document_started = False
+    finally:
+        if page_started:
+            winspool.EndPagePrinter(handle)
+        if document_started:
+            winspool.EndDocPrinter(handle)
+        winspool.ClosePrinter(handle)
 
 
 def main(argv=None):

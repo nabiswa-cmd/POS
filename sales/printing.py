@@ -2,6 +2,7 @@ import os
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from core.models import ReceiptSettings
@@ -18,7 +19,7 @@ def claim_receipt_print_job(*, target=ReceiptPrintJob.SERVER, till_id=None):
             status=ReceiptPrintJob.QUEUED, target=target,
         )
         if till_id is not None:
-            jobs = jobs.filter(sale__till_id=till_id)
+            jobs = jobs.filter(Q(sale__till_id=till_id) | Q(till_id=till_id))
         job = jobs.order_by("created_at", "id").first()
         if job is None:
             return None
@@ -93,6 +94,17 @@ def print_receipt_payload(payload, printer_name):
         painter.end()
 
 
+def print_job(kind, payload, printer_name):
+    if kind == ReceiptPrintJob.DRAWER:
+        from desktop.printers import open_cash_drawer
+
+        open_cash_drawer(printer_name)
+    elif kind in (ReceiptPrintJob.ORIGINAL, ReceiptPrintJob.DUPLICATE):
+        print_receipt_payload(payload, printer_name)
+    else:
+        raise ValueError(f"Unsupported printer job kind: {kind}")
+
+
 def finish_receipt_print_job(job_id, *, error="", target=None, till_id=None):
     from django.utils import timezone
 
@@ -101,7 +113,7 @@ def finish_receipt_print_job(job_id, *, error="", target=None, till_id=None):
     if target is not None:
         query = query.filter(target=target)
     if till_id is not None:
-        query = query.filter(sale__till_id=till_id)
+        query = query.filter(Q(sale__till_id=till_id) | Q(till_id=till_id))
     return query.update(status=status, error=error[:1000], printed_at=None if error else timezone.now())
 
 

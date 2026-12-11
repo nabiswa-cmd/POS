@@ -7,9 +7,10 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
+from accounts import services as auth_services
 from core import audit
 from core.decorators import perm_required
-from core.http import client_ip, login_required_json, post_json
+from core.http import bad, client_ip, login_required_json, post_json
 from core.models import ShopSettings
 
 from . import barcodes, codes, external_lookup, labels, services
@@ -98,11 +99,22 @@ def product_list(request):
     page = Paginator(qs, PAGE_SIZE).get_page(request.GET.get("page"))
     page_query = request.GET.copy()
     page_query.pop("page", None)
+    can_manage = request.user.can("products.manage")
+    can_change_price = can_manage and request.user.can("products.change_price")
+    can_change_cost = can_manage and request.user.can("products.change_cost")
     return render(request, "catalog/product_list.html", {
         "page": page, "q": q, "categories": Category.objects.filter(active=True), "shelves": Shelf.objects.filter(active=True),
         "show_cost": services.can_see_cost(request.user), "selected_category": request.GET.get("category", ""),
         "selected_shelf": request.GET.get("shelf", ""), "inactive": request.GET.get("inactive") == "1" or imported,
         "imported": imported, "received": request.GET.get("received") == "1",
+        "can_select_products": (can_manage or can_change_cost or can_change_price
+                                or request.user.can("stock.adjust") or request.user.can("shelves.manage")),
+        "can_manage_products": can_manage, "can_change_price": can_change_price,
+        "can_change_cost": can_change_cost, "can_adjust_stock": request.user.can("stock.adjust"),
+        "can_manage_shelves": request.user.can("shelves.manage"),
+        "can_manage_margin": can_change_price and can_change_cost,
+        "needs_stock_approval": auth_services.needs_approval(request.user, "stock_adjust")
+                               if request.user.can("stock.adjust") else False,
         "page_query": page_query.urlencode()})
 
 
@@ -188,6 +200,90 @@ def product_delete(request, pk):
     except services.CatalogError as exc:
         _flash_errors(request, exc)
     return redirect("product-list")
+
+
+def _json_permission_denied(request):
+    audit.record("auth.area_denied", actor=request.user, object_type=request.path[:60],
+                 ip=client_ip(request))
+    return bad("Not allowed.", 403)
+
+
+@login_required_json
+@post_json
+def api_product_price(request, pk, data):
+    if not request.user.can("products.manage") or not request.user.can("products.change_price"):
+        return _json_permission_denied(request)
+    try:
+        product = services.update_selling_price(pk, data.get("selling_price"), request.user, ip=client_ip(request))
+    except Product.DoesNotExist:
+        return bad("Product not found.", 404)
+    except services.CatalogError as exc:
+        return bad(str(exc))
+    return JsonResponse({"ok": True, "selling_price": str(product.selling_price)})
+
+
+@login_required_json
+@post_json
+def api_products_bulk(request, data):
+    action = data.get("action")
+    if not isinstance(action, str):
+        return bad("Choose a supported bulk action.")
+    permissions = {
+        "activate": ("products.manage",), "deactivate": ("products.manage",), "delete": ("products.manage",),
+        "set_buying_price": ("products.manage", "products.change_cost"),
+        "set_selling_price": ("products.manage", "products.change_price"),
+        "percentage_margin": ("products.manage", "products.change_price", "products.change_cost"),
+        "fixed_margin": ("products.manage", "products.change_price", "products.change_cost"),
+        "increase_selling_price": ("products.manage", "products.change_price"),
+        "decrease_selling_price": ("products.manage", "products.change_price"),
+        "stock": ("stock.adjust",), "shelf": ("shelves.manage",),
+    }
+    required = permissions.get(action)
+    if required is None:
+        return bad("Choose a supported bulk action.")
+    if not all(request.user.can(permission) for permission in required):
+        return _json_permission_denied(request)
+    try:
+        product_ids = services.clean_product_ids(data.get("product_ids"))
+    except services.CatalogError as exc:
+        return bad(str(exc))
+
+    approval_tokens = {}
+    from inventory.services import StockError
+
+    if action == "stock":
+        try:
+            services.clean_bulk_stock_input(data.get("value"), data.get("mode"))
+        except services.CatalogError as exc:
+            return bad(str(exc))
+        if auth_services.needs_approval(request.user, "stock_adjust"):
+            username = data.get("approver_username", "")
+            secret = data.get("approver_secret", "")
+            if not isinstance(username, str) or not username.strip() or not isinstance(secret, str) or not secret:
+                return bad("A supervisor or manager must approve this stock update.")
+            existing_ids = set(Product.objects.filter(pk__in=product_ids).values_list("pk", flat=True))
+            if existing_ids != set(product_ids):
+                return bad("One or more selected products no longer exist. Refresh the list and try again.")
+            for product_id in product_ids:
+                try:
+                    token, _ = auth_services.grant_approval(
+                        action="stock_adjust", approver_username=username, secret=secret,
+                        reason=data.get("reason") or "Bulk stock update", requester=request.user,
+                        object_ref=str(product_id), ip=client_ip(request))
+                except auth_services.AuthError as exc:
+                    return bad(str(exc), 403)
+                approval_tokens[product_id] = token
+
+    try:
+        result = services.bulk_manage_products(
+            product_ids, request.user, action=action, value=data.get("value"), mode=data.get("mode"),
+            reason=data.get("reason", ""), shelf_id=data.get("shelf_id"),
+            approval_tokens=approval_tokens, ip=client_ip(request))
+    except services.CatalogError as exc:
+        return bad(str(exc))
+    except StockError as exc:
+        return bad(str(exc))
+    return JsonResponse({"ok": True, **result})
 
 
 @require_POST

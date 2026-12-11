@@ -34,6 +34,7 @@ PERMISSIONS = {
     "payments.accept": "Accept payments",
     "discount.apply": "Apply ordinary discounts within policy",
     "receipts.reprint": "Reprint receipts (marked as duplicates)",
+    "cashdrawer.open": "Open the till cash drawer without recording a sale",
     "refunds.request": "Start a refund (needs approval to complete)",
     "payments.reconcile": "Reconcile M-PESA: set aside or restore payments nobody used",
     # Tills
@@ -101,7 +102,8 @@ DEFAULT_ROLES = {
         "permissions": [
             "dashboard.view", "reports.sales.view", "products.view", "stock.view",
             "stock.approve_receiving", "labels.print", "sales.make", "sales.hold", "sales.view_all", "payments.accept",
-            "receipts.reprint", "refunds.request", "shifts.view_all", "shifts.open", "shifts.close_any",
+            "receipts.reprint", "cashdrawer.open", "refunds.request",
+            "shifts.view_all", "shifts.open", "shifts.close_any",
         ] + _SUPERVISOR_APPROVALS,
     },
     "Cashier": {

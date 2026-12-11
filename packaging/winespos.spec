@@ -7,7 +7,7 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ROOT = Path(SPECPATH).parent
-APPS = ["accounts", "accounting", "catalog", "config", "core", "desktop", "inventory", "sales", "tills"]
+APPS = ["accounts", "accounting", "catalog", "config", "core", "desktop", "inventory", "k8_intelligence", "sales", "tills"]
 EXTRA = ["django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions",
          "django.contrib.messages", "django.contrib.staticfiles", "django.db.backends.postgresql",
          "psycopg", "psycopg_binary", "rest_framework", "argon2", "whitenoise", "waitress", "segno", "PIL"]

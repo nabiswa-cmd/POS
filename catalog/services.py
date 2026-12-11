@@ -1,6 +1,6 @@
 """Catalogue business rules. Views call these; they enforce permissions and write the audit trail."""
 import urllib.parse
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.conf import settings
 from django.db import DatabaseError, IntegrityError, transaction
@@ -426,6 +426,233 @@ def move_products_to_shelf(products, shelf, user, ip=None):
                      new={"shelf": shelf.code if shelf else None}, ip=ip)
         moved += 1
     return moved
+
+
+PRODUCT_IDS_LIMIT = 500
+SELLING_PRICE_MAX = Decimal("9999999999.99")
+BUYING_COST_MAX = Decimal("99999999.9999")
+
+
+def clean_product_ids(values):
+    """Validate a bounded, unique product ID list received from a bulk operation."""
+    if not isinstance(values, list) or not values or len(values) > PRODUCT_IDS_LIMIT:
+        raise CatalogError(f"Select between 1 and {PRODUCT_IDS_LIMIT} products.")
+    ids = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, str)):
+            raise CatalogError("The selected products are invalid.")
+        text = str(value).strip()
+        if not text.isascii() or not text.isdecimal() or len(text) > 19:
+            raise CatalogError("The selected products are invalid.")
+        product_id = int(text)
+        if product_id < 1:
+            raise CatalogError("The selected products are invalid.")
+        ids.append(product_id)
+    if len(set(ids)) != len(ids):
+        raise CatalogError("A product was selected more than once. Refresh the list and try again.")
+    return ids
+
+
+def _bulk_decimal(value, label, *, places, maximum, allow_zero=True):
+    try:
+        amount = Decimal(str(value).strip())
+        if not amount.is_finite() or amount < 0 or amount > maximum:
+            raise InvalidOperation
+        quantum = Decimal("1").scaleb(-places)
+        rounded = amount.quantize(quantum, rounding=ROUND_HALF_UP)
+    except (InvalidOperation, TypeError, ValueError, AttributeError):
+        raise CatalogError(f"{label} must be a valid amount.") from None
+    if amount != rounded:
+        raise CatalogError(f"{label} can have at most {places} decimal places.")
+    if not allow_zero and amount == 0:
+        raise CatalogError(f"{label} must be greater than zero.")
+    return rounded
+
+
+def _validate_selling_price(product, price):
+    if product.min_selling_price is not None and price < product.min_selling_price:
+        raise CatalogError(f"The price for '{product.name}' cannot be below its minimum "
+                           f"({product.min_selling_price}).")
+    if product.wholesale_price is not None and price < product.wholesale_price:
+        raise CatalogError(f"The price for '{product.name}' cannot be below its wholesale price "
+                           f"({product.wholesale_price}).")
+
+
+def clean_bulk_stock_input(value, mode):
+    if not isinstance(mode, str) or mode not in {"add", "reduce", "set"}:
+        raise CatalogError("Choose whether to add, reduce, or set stock.")
+    try:
+        quantity = int(value)
+    except (TypeError, ValueError, OverflowError):
+        raise CatalogError("Stock quantity must be a whole number.") from None
+    if isinstance(value, bool) or str(value).strip() != str(quantity):
+        raise CatalogError("Stock quantity must be a whole number.")
+    if quantity < 0 or quantity > 2147483647 or (mode != "set" and quantity == 0):
+        raise CatalogError("Enter a valid stock quantity.")
+    return quantity
+
+
+@transaction.atomic
+def update_selling_price(product_id, value, user, ip=None):
+    """Change one listed selling price without opening the product form."""
+    if not user.can("products.manage") or not user.can("products.change_price"):
+        raise CatalogError("You are not allowed to change selling prices.")
+    price = _bulk_decimal(value, "Selling price", places=2, maximum=SELLING_PRICE_MAX)
+    product = Product.objects.select_for_update().get(pk=product_id)
+    _validate_selling_price(product, price)
+    if product.selling_price == price:
+        return product
+    previous = {"selling_price": str(product.selling_price)}
+    product.selling_price = price
+    product.save(update_fields=["selling_price"])
+    audit.record("product.price_changed", actor=user, object_type="product", object_ref=product.pk,
+                 previous=previous, new={"selling_price": str(product.selling_price)}, ip=ip)
+    return product
+
+
+@transaction.atomic
+def bulk_manage_products(product_ids, user, *, action, value=None, mode=None, reason="", shelf_id=None,
+                         approval_tokens=None, ip=None):
+    """Apply one validated bulk operation atomically, preserving each domain's audit/service rules."""
+    if not isinstance(action, str):
+        raise CatalogError("Choose a supported bulk action.")
+    ids = clean_product_ids(product_ids)
+    products = list(Product.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
+    if len(products) != len(ids):
+        raise CatalogError("One or more selected products no longer exist. Refresh the list and try again.")
+
+    status_actions = {"activate", "deactivate", "delete"}
+    buying_actions = {"set_buying_price"}
+    selling_actions = {"set_selling_price", "percentage_margin", "fixed_margin",
+                       "increase_selling_price", "decrease_selling_price"}
+    if action in status_actions:
+        if not user.can("products.manage"):
+            raise CatalogError("You are not allowed to manage product status.")
+    elif action in buying_actions:
+        if not user.can("products.manage") or not user.can("products.change_cost"):
+            raise CatalogError("You are not allowed to change buying costs.")
+    elif action in selling_actions:
+        if not user.can("products.manage") or not user.can("products.change_price"):
+            raise CatalogError("You are not allowed to change selling prices.")
+        if action in {"percentage_margin", "fixed_margin"} and not user.can("products.change_cost"):
+            raise CatalogError("You are not allowed to use buying costs to calculate selling prices.")
+    elif action == "stock":
+        if not user.can("stock.adjust"):
+            raise CatalogError("You are not allowed to adjust stock.")
+    elif action == "shelf":
+        if not user.can("shelves.manage"):
+            raise CatalogError("You are not allowed to move products between shelves.")
+    else:
+        raise CatalogError("Choose a supported bulk action.")
+
+    if action in status_actions:
+        active = action == "activate"
+        changed = [p for p in products if p.active != active]
+        for product in changed:
+            product.active = active
+        if changed:
+            Product.objects.bulk_update(changed, ["active"])
+            for product in changed:
+                audit.record("product.activated" if active else "product.deactivated", actor=user,
+                             object_type="product", object_ref=product.pk,
+                             previous={"active": not active}, new={"active": active}, ip=ip)
+        return {"updated": len(changed), "products": len(products)}
+
+    if action == "shelf":
+        if shelf_id in (None, ""):
+            shelf = None
+        else:
+            if isinstance(shelf_id, bool) or not (
+                    isinstance(shelf_id, int)
+                    or isinstance(shelf_id, str) and shelf_id.isascii() and shelf_id.isdecimal()):
+                raise CatalogError("Choose an active shelf or select Unassigned.")
+            try:
+                shelf = Shelf.objects.get(pk=int(shelf_id), active=True)
+            except (TypeError, ValueError, Shelf.DoesNotExist):
+                raise CatalogError("Choose an active shelf or select Unassigned.") from None
+        moved = move_products_to_shelf(products, shelf, user, ip=ip)
+        return {"updated": moved, "products": len(products)}
+
+    if action == "stock":
+        from inventory import services as stock_services
+
+        quantity = clean_bulk_stock_input(value, mode)
+        note = str(reason or "").strip()[:250] or f"Bulk stock update ({mode})"
+        changed = 0
+        for product in products:
+            delta = quantity if mode == "add" else -quantity if mode == "reduce" else quantity - product.stock_qty
+            if not delta:
+                continue
+            if product.stock_qty + delta > 2147483647:
+                raise CatalogError(f"The resulting stock for '{product.name}' is too large.")
+            stock_services.adjust_stock(
+                product_id=product.pk, movement_type="ADJUST", quantity=delta, user=user, reason=note,
+                approval_token=(approval_tokens or {}).get(product.pk), reference="Bulk stock update", ip=ip)
+            changed += 1
+        return {"updated": changed, "products": len(products)}
+
+    changes = []
+    if action == "set_buying_price":
+        amount = _bulk_decimal(value, "Buying price", places=4, maximum=BUYING_COST_MAX)
+        for product in products:
+            changes.append((product, "buying_cost", amount))
+    elif action == "set_selling_price":
+        amount = _bulk_decimal(value, "Selling price", places=2, maximum=SELLING_PRICE_MAX)
+        for product in products:
+            _validate_selling_price(product, amount)
+            changes.append((product, "selling_price", amount))
+    elif action in {"percentage_margin", "fixed_margin"}:
+        if action == "percentage_margin":
+            margin = _bulk_decimal(value, "Profit margin", places=2, maximum=Decimal("99.99"),
+                                   allow_zero=False)
+        else:
+            margin = _bulk_decimal(value, "Fixed profit per unit", places=2, maximum=SELLING_PRICE_MAX,
+                                   allow_zero=False)
+        missing = [p.name for p in products if p.buying_cost <= 0]
+        if missing:
+            names = ", ".join(missing[:8])
+            suffix = f" and {len(missing) - 8} more" if len(missing) > 8 else ""
+            raise CatalogError(f"Set a positive buying price first for: {names}{suffix}.")
+        for product in products:
+            if action == "percentage_margin":
+                price = (product.buying_cost * 100 / (100 - margin)).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP)
+            else:
+                price = (product.buying_cost + margin).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            if price > SELLING_PRICE_MAX:
+                raise CatalogError(f"The calculated selling price for '{product.name}' is too large.")
+            _validate_selling_price(product, price)
+            changes.append((product, "selling_price", price))
+    else:
+        if not isinstance(mode, str) or mode not in {"percent", "fixed"}:
+            raise CatalogError("Choose a percentage or fixed amount adjustment.")
+        percent = mode == "percent"
+        amount = _bulk_decimal(value, "Price adjustment", places=2,
+                               maximum=Decimal("9999999999.99"), allow_zero=False)
+        for product in products:
+            delta = (product.selling_price * amount / 100 if percent else amount)
+            price = product.selling_price + delta if action == "increase_selling_price" else product.selling_price - delta
+            price = price.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            if price < 0 or price > SELLING_PRICE_MAX:
+                raise CatalogError(f"The adjusted selling price for '{product.name}' is out of range.")
+            _validate_selling_price(product, price)
+            changes.append((product, "selling_price", price))
+
+    changed = []
+    audit_action = "product.cost_changed" if action in buying_actions else "product.price_changed"
+    field_name = "buying_cost" if action in buying_actions else "selling_price"
+    for product, field, amount in changes:
+        if getattr(product, field) == amount:
+            continue
+        old_value = str(getattr(product, field))
+        setattr(product, field, amount)
+        changed.append((product, old_value, str(amount)))
+    if changed:
+        Product.objects.bulk_update([entry[0] for entry in changed], [field_name])
+        for product, old_value, new_value in changed:
+            audit.record(audit_action, actor=user, object_type="product", object_ref=product.pk,
+                         previous={field_name: old_value}, new={field_name: new_value}, ip=ip)
+    return {"updated": len(changed), "products": len(products)}
 
 
 # --- Selling units (measures sold from an open bottle) ----------------------------------------------

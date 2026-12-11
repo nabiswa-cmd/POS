@@ -178,8 +178,8 @@ def receipt_agent_claim(request):
     )
     if job_id is None:
         return JsonResponse({"ok": True, "job": None})
-    job = ReceiptPrintJob.objects.only("id", "payload").get(pk=job_id)
-    job_data = {"id": job.pk, "payload": job.payload}
+    job = ReceiptPrintJob.objects.only("id", "kind", "payload").get(pk=job_id)
+    job_data = {"id": job.pk, "kind": job.kind, "payload": job.payload}
     if device:
         job_data["printer_name"] = device.printer_name
     return JsonResponse({"ok": True, "job": job_data})

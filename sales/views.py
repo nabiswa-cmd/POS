@@ -11,6 +11,7 @@ from django.views.decorators.http import require_GET
 
 from accounts import services as auth_services
 from catalog import barcodes, codes, external_lookup, services as catalog_services
+from core import audit
 from core.http import bad, client_ip, login_required_json, post_json
 from core.models import ReceiptAgentDevice, ShopSettings
 from tills.models import CashierShift
@@ -242,6 +243,38 @@ def _receipt_response(sale, duplicate, requested_by):
     return JsonResponse(response)
 
 
+@login_required_json
+@post_json
+@_guard
+@transaction.atomic
+def cash_drawer_open(request, data, shift):
+    if not request.user.can("cashdrawer.open"):
+        return bad("You are not allowed to open the cash drawer.", 403)
+
+    target = ReceiptPrintJob.LOCAL_AGENT if printing.receipt_agent_enabled(shift.till_id) else ReceiptPrintJob.SERVER
+    if target == ReceiptPrintJob.SERVER and not printing.configured_printer():
+        return bad("Configure a receipt printer or pair an active till printer agent before opening the drawer.", 400)
+
+    job = ReceiptPrintJob.objects.create(
+        sale=None,
+        till=shift.till,
+        requested_by=request.user,
+        kind=ReceiptPrintJob.DRAWER,
+        payload={},
+        target=target,
+    )
+    audit.record(
+        "cash_drawer.open_requested",
+        actor=request.user,
+        object_type="till",
+        object_ref=shift.till.number,
+        new={"job_id": job.pk, "target": target},
+        ip=client_ip(request),
+        till_number=shift.till.number,
+    )
+    return JsonResponse({"ok": True, "print_job_id": job.pk, "print_status": job.status})
+
+
 @require_GET
 @login_required_json
 @_guard
@@ -322,6 +355,7 @@ def pos_config(request, shift):
         "can": {"hold": user.can("sales.hold"), "reprint": user.can("receipts.reprint"),
                 "refund": user.can("refunds.request"), "approve_refund": refunds.can_approve(user),
                 "discount": user.can("discount.apply") or auth_services.is_exempt(user),
+                "cash_drawer": user.can("cashdrawer.open"),
                 "shift": user.can("shifts.view_own") or user.can("shifts.view_all")},
         "vat": shop.vat_registered,
         "etims": etims.enabled(),

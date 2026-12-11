@@ -79,6 +79,26 @@ class ReceiptAgentApiTests(ScreenCase):
         self.assertEqual(agent_job.status, ReceiptPrintJob.PRINTED)
         self.assertIsNotNone(agent_job.printed_at)
 
+    def test_agent_claims_and_finishes_a_drawer_job_without_a_sale(self):
+        drawer_job = ReceiptPrintJob.objects.create(
+            sale=None,
+            till=self.till1,
+            requested_by=self.cashier,
+            kind=ReceiptPrintJob.DRAWER,
+            target=ReceiptPrintJob.LOCAL_AGENT,
+            payload={},
+        )
+
+        response = self.agent_post("/api/receipt-agent/claim/", {}).json()
+
+        self.assertEqual(response["job"]["id"], drawer_job.pk)
+        self.assertEqual(response["job"]["kind"], ReceiptPrintJob.DRAWER)
+        self.assertEqual(response["job"]["payload"], {})
+        finished = self.agent_post(f"/api/receipt-agent/jobs/{drawer_job.pk}/finish/", {})
+        self.assertEqual(finished.status_code, 200)
+        drawer_job.refresh_from_db()
+        self.assertEqual(drawer_job.status, ReceiptPrintJob.PRINTED)
+
     def test_agent_authentication_requires_https_and_a_valid_token(self):
         url = "/api/receipt-agent/claim/"
         self.assertEqual(self.c.post(url, data="{}", content_type="application/json").status_code, 400)
@@ -97,6 +117,14 @@ class ReceiptAgentApiTests(ScreenCase):
         )
         other_sale, _ = services.add_item(self.cashier, other_shift, code="6001111111111")
         other_job = self.create_job(ReceiptPrintJob.LOCAL_AGENT, sale=other_sale)
+        other_drawer_job = ReceiptPrintJob.objects.create(
+            sale=None,
+            till=self.till2,
+            requested_by=self.cashier,
+            kind=ReceiptPrintJob.DRAWER,
+            target=ReceiptPrintJob.LOCAL_AGENT,
+            payload={},
+        )
 
         device_token = secrets.token_urlsafe(32)
         ReceiptAgentDevice.objects.create(
@@ -118,6 +146,8 @@ class ReceiptAgentApiTests(ScreenCase):
         self.assertIsNone(response["job"])
         other_job.refresh_from_db()
         self.assertEqual(other_job.status, ReceiptPrintJob.QUEUED)
+        other_drawer_job.refresh_from_db()
+        self.assertEqual(other_drawer_job.status, ReceiptPrintJob.QUEUED)
 
         own_job = self.create_job(ReceiptPrintJob.LOCAL_AGENT)
         response = device_request("/api/receipt-agent/claim/").json()
@@ -144,6 +174,28 @@ class ReceiptAgentApiTests(ScreenCase):
         self.assertEqual(own_job.status, ReceiptPrintJob.PRINTING)
 
         self.assertEqual(device_request(f"/api/receipt-agent/jobs/{own_job.pk}/finish/").status_code, 200)
+
+        own_drawer_job = ReceiptPrintJob.objects.create(
+            sale=None,
+            till=self.till1,
+            requested_by=self.cashier,
+            kind=ReceiptPrintJob.DRAWER,
+            target=ReceiptPrintJob.LOCAL_AGENT,
+            payload={},
+        )
+        response = device_request("/api/receipt-agent/claim/").json()
+        self.assertEqual(response["job"]["id"], own_drawer_job.pk)
+        wrong_device_finish = self.c.post(
+            f"/api/receipt-agent/jobs/{own_drawer_job.pk}/finish/",
+            data=json.dumps({}),
+            content_type="application/json",
+            secure=True,
+            HTTP_AUTHORIZATION=f"Bearer {other_token}",
+        )
+        self.assertEqual(wrong_device_finish.status_code, 409)
+        own_drawer_job.refresh_from_db()
+        self.assertEqual(own_drawer_job.status, ReceiptPrintJob.PRINTING)
+        self.assertEqual(device_request(f"/api/receipt-agent/jobs/{own_drawer_job.pk}/finish/").status_code, 200)
 
 
 class ReceiptAgentConfigTests(TestCase):

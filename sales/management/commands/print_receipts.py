@@ -13,7 +13,7 @@ from sales.receipt_agent_client import ReceiptAgentError, claim, finish
 
 
 class Command(BaseCommand):
-    help = "Print queued receipts on the configured Windows printer or a remote VPS queue."
+    help = "Process queued receipts and cash drawer commands on the Windows printer or remote agent."
 
     def add_arguments(self, parser):
         parser.add_argument("--loop", action="store_true", help="Keep checking for new receipts.")
@@ -43,14 +43,14 @@ class Command(BaseCommand):
             try:
                 if not printer_name:
                     raise ValueError("No receipt printer is configured in Receipt settings.")
-                printing.print_receipt_payload(job.payload, printer_name)
+                printing.print_job(job.kind, job.payload, printer_name)
             except (OSError, RuntimeError, ValueError) as exc:
                 message = str(exc) or exc.__class__.__name__
                 printing.finish_receipt_print_job(job_id, error=message)
-                self.stderr.write(self.style.ERROR(f"Receipt job {job_id} failed: {message}"))
+                self.stderr.write(self.style.ERROR(f"Printer job {job_id} failed: {message}"))
             else:
                 printing.finish_receipt_print_job(job_id)
-                self.stdout.write(self.style.SUCCESS(f"Receipt job {job_id} printed on '{printer_name}'."))
+                self.stdout.write(self.style.SUCCESS(f"Printer job {job_id} completed on '{printer_name}'."))
 
             if not options["loop"]:
                 return
@@ -92,23 +92,23 @@ class Command(BaseCommand):
             error = ""
             printer_name = job.get("printer_name") or config["printer_name"]
             try:
-                printing.print_receipt_payload(job["payload"], printer_name)
+                printing.print_job(job.get("kind"), job["payload"], printer_name)
             except (OSError, RuntimeError, ValueError) as exc:
                 error = str(exc) or exc.__class__.__name__
             try:
                 finish(config["server_url"], config["token"], job["id"], error)
             except ReceiptAgentError as exc:
-                message = f"Receipt job {job['id']} result was not saved; check the printer before retrying: {exc}"
+                message = f"Printer job {job['id']} result was not saved; check the printer before retrying: {exc}"
                 logger.error("%s", message)
                 self.stderr.write(self.style.ERROR(message))
             else:
                 if error:
-                    logger.error("Receipt job %s failed: %s", job["id"], error)
-                    self.stderr.write(self.style.ERROR(f"Receipt job {job['id']} failed: {error}"))
+                    logger.error("Printer job %s failed: %s", job["id"], error)
+                    self.stderr.write(self.style.ERROR(f"Printer job {job['id']} failed: {error}"))
                 else:
-                    logger.info("Receipt job %s printed on '%s'.", job["id"], printer_name)
+                    logger.info("Printer job %s completed on '%s'.", job["id"], printer_name)
                     self.stdout.write(self.style.SUCCESS(
-                        f"Receipt job {job['id']} printed on '{printer_name}'."))
+                        f"Printer job {job['id']} completed on '{printer_name}'."))
 
             if not loop:
                 handler.close()
