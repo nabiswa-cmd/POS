@@ -466,6 +466,8 @@ To share one printer attached to one Windows till among all VPS-connected tills 
 4. Keep that PC on and connected to the internet. Its protected **WinesPOS Printer Agent** task collects that till's queued receipts over HTTPS and prints locally. If the host is off or disconnected, jobs wait until it reconnects. Agent activity is recorded in `C:\ProgramData\WinesPOS\config\receipt-printer-agent.log`.
 5. Leave **Manager > Receipt settings > Printer name** blank on the VPS. That field is only for a printer attached to a Windows PC running the POS server. Do not set `WINESPOS_RECEIPT_PRINTER` on the VPS.
 
+On the paired Windows till, receipts from the installed POS app print directly to its selected local queue. POS sessions opened in a web browser—including on that same computer—continue to use the shared printer queue.
+
 The agent runs as Windows SYSTEM, so install the printer driver for all users. USB or network-connected printers are the safest choice; a Bluetooth printer paired only to one user's Windows profile may not be visible to the agent. The one-time pairing code is consumed during setup; generate a new code if the till needs to be paired again.
 
 Without a shared printer host, leave the VPS printer name blank and use each device's local print dialog. A phone can print directly only to a printer supported by its own operating system (for example, a compatible Wi-Fi or paired Bluetooth printer); a printer plugged into another computer is not automatically visible to it.

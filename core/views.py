@@ -133,10 +133,21 @@ def printer_settings(request):
 @login_required_json
 def receipt_printer(request):
     configured = ReceiptSettings.load().printer_name.strip()
-    return JsonResponse({
+    if request.headers.get("X-WinesPOS-Client") == "desktop":
+        till_number = request.session.get("pos_till")
+        if till_number:
+            local_printer = (ReceiptAgentDevice.objects.filter(
+                till__number=till_number,
+                active=True,
+                printer_type=ReceiptAgentDevice.PRINTER_RECEIPT,
+            ).exclude(printer_name="").values_list("printer_name", flat=True).first() or "")
+            configured = local_printer or configured
+    response = JsonResponse({
         "ok": True,
         "printer_name": configured or os.environ.get("WINESPOS_RECEIPT_PRINTER", "").strip(),
     })
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 def _receipt_agent_authorized(request):

@@ -7,7 +7,7 @@ from unittest.mock import patch
 from django.test import Client
 from django.urls import resolve
 
-from core.models import AuditLog, ShopSettings
+from core.models import AuditLog, ReceiptAgentDevice, ShopSettings
 from tills.models import CashierShift
 
 from . import printing, rules
@@ -272,6 +272,32 @@ class ReceiptAsTheScreenUsesItTests(ScreenCase):
         self.assertTrue(response["ok"])
         self.assertNotIn("print_job_id", response)
         self.assertFalse(ReceiptPrintJob.objects.exists())
+
+    def test_desktop_shell_prints_locally_while_website_receipts_use_the_agent_queue(self):
+        ReceiptAgentDevice.objects.create(
+            name="Till 1 printer",
+            till=self.till1,
+            token_hash="a" * 64,
+            printer_name="Receipt printer",
+        )
+
+        direct_sale = self.sell()
+        direct_response = self.c.get(
+            f"/api/sales/receipt/{direct_sale['sale_id']}/",
+            HTTP_X_WINESPOS_CLIENT="desktop",
+        ).json()
+        self.assertNotIn("print_job_id", direct_response)
+        self.assertFalse(ReceiptPrintJob.objects.filter(sale_id=direct_sale["sale_id"]).exists())
+        printer_response = self.c.get(
+            "/api/receipt/printer/",
+            HTTP_X_WINESPOS_CLIENT="desktop",
+        ).json()
+        self.assertEqual(printer_response["printer_name"], "Receipt printer")
+
+        website_sale = self.sell()
+        website_response = self.c.get(f"/api/sales/receipt/{website_sale['sale_id']}/").json()
+        job = ReceiptPrintJob.objects.get(pk=website_response["print_job_id"])
+        self.assertEqual(job.target, ReceiptPrintJob.LOCAL_AGENT)
 
     def test_receipt_job_worker_states_are_persisted(self):
         done = self.sell()

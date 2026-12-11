@@ -5,13 +5,13 @@ from decimal import Decimal as D
 from django.test import Client, override_settings
 
 from accounts import approval_rules
-from core.models import AuditLog
+from core.models import AuditLog, ReceiptAgentDevice
 from inventory.models import StockMovement
 
 from . import mpesa_services as ms
 from . import refund_rules as rr
 from . import refunds, rules, services
-from .models import MpesaTransaction, Refund, RefundItem, Sale
+from .models import MpesaTransaction, ReceiptPrintJob, Refund, RefundItem, Sale
 from .test_phase4a import CFG
 from .tests import SalesCase
 
@@ -340,8 +340,16 @@ class RefundEndpointTests(SalesCase):
         self.assertEqual((ok["ok"], ok["refund"]["status"], ok["refund"]["can"]["pay_cash"]), (True, "APPROVED", True))
         paid = self.post(f"/api/sales/refund/{rid}/pay-cash/").json()
         self.assertEqual(paid["refund"]["status"], "PAID")
+        ReceiptAgentDevice.objects.create(
+            name="Till 1 printer",
+            till=self.till1,
+            token_hash="b" * 64,
+            printer_name="Receipt printer",
+        )
         slip = self.post(f"/api/sales/refund/{rid}/receipt/").json()
         self.assertTrue(slip["ok"] and any("REFUND SLIP" in ln for ln in slip["lines"]))
+        job = ReceiptPrintJob.objects.get(pk=slip["print_job_id"])
+        self.assertEqual((job.target, job.payload["document"]), (ReceiptPrintJob.LOCAL_AGENT, "refund"))
         listing = self.c.get("/api/sales/refund/list/").json()
         self.assertEqual([r["status"] for r in listing["refunds"]], ["PAID"])
 

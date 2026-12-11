@@ -225,22 +225,33 @@ def checkout_cash(request, data, shift):
                          "etims": sub.status if sub else None, "etims_note": sub.last_error if sub else ""})
 
 
-def _receipt_response(sale, duplicate, requested_by):
+def _queue_receipt_if_needed(request, sale, requested_by, payload, duplicate):
+    if request.headers.get("X-WinesPOS-Client") == "desktop":
+        return {}
+    target = ReceiptPrintJob.LOCAL_AGENT if printing.receipt_agent_enabled(sale.till_id) else ReceiptPrintJob.SERVER
+    if target != ReceiptPrintJob.LOCAL_AGENT and not printing.configured_printer():
+        return {}
+    job = ReceiptPrintJob.objects.create(
+        sale=sale,
+        requested_by=requested_by,
+        kind=ReceiptPrintJob.DUPLICATE if duplicate else ReceiptPrintJob.ORIGINAL,
+        payload=payload,
+        target=target,
+    )
+    return {"print_job_id": job.pk, "print_status": job.status}
+
+
+def _receipt_response(request, sale, duplicate, requested_by):
     data, lines = receipt.render(sale, duplicate=duplicate)
     qr = (data.get("etims") or {}).get("qr_text") or ""
     qr_svg = barcodes.qr_svg(qr) if qr else ""
     response = {"ok": True, "receipt": data, "lines": lines, "paper_mm": data["paper_mm"], "qr_svg": qr_svg}
-    target = ReceiptPrintJob.LOCAL_AGENT if printing.receipt_agent_enabled(sale.till_id) else ReceiptPrintJob.SERVER
-    if target == ReceiptPrintJob.LOCAL_AGENT or printing.configured_printer():
-        job = ReceiptPrintJob.objects.create(
-            sale=sale,
-            requested_by=requested_by,
-            kind=ReceiptPrintJob.DUPLICATE if duplicate else ReceiptPrintJob.ORIGINAL,
-            payload={"lines": lines, "paper_mm": data["paper_mm"], "qr_svg": qr_svg},
-            target=target,
-        )
-        response.update(print_job_id=job.pk, print_status=job.status)
-    return JsonResponse(response)
+    response.update(_queue_receipt_if_needed(
+        request, sale, requested_by, {"lines": lines, "paper_mm": data["paper_mm"], "qr_svg": qr_svg}, duplicate,
+    ))
+    result = JsonResponse(response)
+    result["Cache-Control"] = "no-store"
+    return result
 
 
 @login_required_json
@@ -282,7 +293,7 @@ def cash_drawer_open(request, data, shift):
 def receipt_original(request, sale_id, shift):
     """First print for the cashier who made the sale. After that, only a reprint (a marked duplicate)."""
     sale = services.mark_original_printed(request.user, sale_id)
-    return _receipt_response(receipt.get_completed(sale.pk), duplicate=False, requested_by=request.user)
+    return _receipt_response(request, receipt.get_completed(sale.pk), duplicate=False, requested_by=request.user)
 
 
 @login_required_json
@@ -291,7 +302,7 @@ def receipt_original(request, sale_id, shift):
 @transaction.atomic
 def receipt_reprint(request, sale_id, data, shift):
     sale = services.mark_reprint(request.user, sale_id, ip=client_ip(request))
-    return _receipt_response(receipt.get_completed(sale.pk), duplicate=True, requested_by=request.user)
+    return _receipt_response(request, receipt.get_completed(sale.pk), duplicate=True, requested_by=request.user)
 
 
 @require_GET
@@ -646,8 +657,20 @@ def refund_receipt(request, refund_id, data, shift):
     refund, duplicate = refunds.mark_printed(request.user, refund_id)
     info = refunds.build_receipt(refund, duplicate=duplicate)
     qr = (info.get("etims") or {}).get("qr_text") or ""
-    return JsonResponse({"ok": True, "lines": refunds.format_receipt(info), "paper_mm": info["paper_mm"],
-                         "qr_svg": barcodes.qr_svg(qr) if qr else "", "duplicate": duplicate})
+    lines = refunds.format_receipt(info)
+    qr_svg = barcodes.qr_svg(qr) if qr else ""
+    response = {"ok": True, "lines": lines, "paper_mm": info["paper_mm"],
+                "qr_svg": qr_svg, "duplicate": duplicate}
+    response.update(_queue_receipt_if_needed(
+        request,
+        refund.sale,
+        request.user,
+        {"lines": lines, "paper_mm": info["paper_mm"], "qr_svg": qr_svg, "document": "refund"},
+        duplicate,
+    ))
+    result = JsonResponse(response)
+    result["Cache-Control"] = "no-store"
+    return result
 
 
 @login_required_json

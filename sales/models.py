@@ -616,4 +616,7 @@ class ReceiptPrintJob(models.Model):
     def __str__(self):
         if self.kind == self.DRAWER:
             return f"Cash drawer command for {self.till}"
+        if self.payload.get("document") == "refund":
+            label = "Duplicate refund slip" if self.kind == self.DUPLICATE else "Refund slip"
+            return f"{label} for {self.sale}"
         return f"{self.kind.title()} receipt for {self.sale}"

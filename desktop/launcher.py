@@ -29,6 +29,16 @@ TITLES = {"pos": "OPEN POS / CASHIER", "manager": "MANAGER LOGIN", "receiving": 
 ICON_SIZES = (16, 24, 32, 48, 64, 128, 256)
 
 
+def configure_webengine():
+    if sys.platform != "win32":
+        return
+    # Windows WebEngine GPU compositing can flicker on POS terminals.
+    flags = os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "").split()
+    if "--disable-gpu" not in flags:
+        flags.append("--disable-gpu")
+    os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = " ".join(flags)
+
+
 def icon_files():
     """The logo PNGs for the window and the taskbar, found next to the code (development) or inside the installed
     program (PyInstaller unpacks it under sys._MEIPASS). Qt picks the size that suits the taskbar or Alt+Tab."""
@@ -60,13 +70,25 @@ def main(argv=None):
                         help="Development only: add Ctrl+Shift+Q as a close shortcut.")
     args = parser.parse_args(argv)
 
-    from PySide6.QtCore import QLockFile, QUrl, QUrlQuery, Qt, QTimer
+    if args.mode == "pos":
+        configure_webengine()
+
+    from PySide6.QtCore import QByteArray, QLockFile, QUrl, QUrlQuery, Qt, QTimer
     from PySide6.QtGui import QIcon, QKeySequence, QShortcut
-    from PySide6.QtWebEngineCore import QWebEnginePage
+    from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineUrlRequestInterceptor
     from PySide6.QtWebEngineWidgets import QWebEngineView
     from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox
 
     allowed = urlparse(args.server)
+
+    class DesktopRequestInterceptor(QWebEngineUrlRequestInterceptor):
+        def interceptRequest(self, info):
+            url = info.requestUrl()
+            default_port = 443 if allowed.scheme == "https" else 80
+            allowed_port = allowed.port or default_port
+            if (url.scheme() == allowed.scheme and url.host() == allowed.hostname
+                    and url.port(default_port) == allowed_port):
+                info.setHttpHeader(QByteArray(b"X-WinesPOS-Client"), QByteArray(b"desktop"))
 
     class LockedPage(QWebEnginePage):
         """Refuses to navigate anywhere except the shop server."""
@@ -82,6 +104,10 @@ def main(argv=None):
                 self.setWindowIcon(app_icon)
             self.view = QWebEngineView()
             self.view.setPage(LockedPage(self.view))
+            if args.mode == "pos":
+                profile = self.view.page().profile()
+                self._request_interceptor = DesktopRequestInterceptor(profile)
+                profile.setUrlRequestInterceptor(self._request_interceptor)
             self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
             self.setCentralWidget(self.view)
             self.view.loadFinished.connect(self._sleep_if_requested)

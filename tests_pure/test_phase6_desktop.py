@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from desktop import configure, main as desktop_main, paths
+from desktop import configure, launcher, main as desktop_main, paths
 
 
 class EnvEdit(contextlib.ExitStack):
@@ -162,6 +162,26 @@ class PathsAndMainTests(unittest.TestCase):
             self.assertEqual(desktop_main.main(["manager"]), 0)
         client_loader.assert_called_once_with()
         secret_loader.assert_not_called()
+
+    def test_windows_webengine_uses_software_compositing_and_preserves_flags(self):
+        with unittest.mock.patch("desktop.launcher.sys.platform", "win32"), \
+                unittest.mock.patch.dict(os.environ, {"QTWEBENGINE_CHROMIUM_FLAGS": "--no-proxy-server"}):
+            launcher.configure_webengine()
+            self.assertEqual(
+                os.environ["QTWEBENGINE_CHROMIUM_FLAGS"],
+                "--no-proxy-server --disable-gpu",
+            )
+            launcher.configure_webengine()
+            self.assertEqual(
+                os.environ["QTWEBENGINE_CHROMIUM_FLAGS"],
+                "--no-proxy-server --disable-gpu",
+            )
+
+    def test_non_windows_webengine_flags_are_unchanged(self):
+        with unittest.mock.patch("desktop.launcher.sys.platform", "linux"), \
+                unittest.mock.patch.dict(os.environ, {"QTWEBENGINE_CHROMIUM_FLAGS": "--test-flag"}):
+            launcher.configure_webengine()
+            self.assertEqual(os.environ["QTWEBENGINE_CHROMIUM_FLAGS"], "--test-flag")
 
     def test_help_and_unknown_commands(self):
         with contextlib.redirect_stdout(io.StringIO()) as out:
