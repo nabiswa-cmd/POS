@@ -15,7 +15,7 @@ def claim_receipt_print_job(*, target=ReceiptPrintJob.SERVER, till_id=None):
         ReceiptPrintJob.objects.filter(
             status=ReceiptPrintJob.PRINTING, updated_at__lt=timezone.now() - timedelta(minutes=5)
         ).update(status=ReceiptPrintJob.QUEUED, error="Recovered after the printer worker stopped.")
-        jobs = ReceiptPrintJob.objects.select_for_update().filter(
+        jobs = ReceiptPrintJob.objects.select_for_update(of=("self",)).filter(
             status=ReceiptPrintJob.QUEUED, target=target,
         )
         if till_id is not None:
