@@ -84,6 +84,30 @@ def grok_hit(code, name="Grok Product 750ml", brand="Grok Brand"):
     }
 
 
+def gemini_hit(code, name="Gemini Product 750ml", brand="Gemini Brand"):
+    return {
+        "status": "completed",
+        "steps": [{
+            "type": "model_output",
+            "content": [{
+                "type": "text",
+                "text": json.dumps({
+                    "found": True,
+                    "barcode": code,
+                    "name": name,
+                    "brand": brand,
+                    "size": "750 ml",
+                    "image_urls": [],
+                }),
+                "annotations": [{
+                    "type": "url_citation",
+                    "url": "https://products.example.test/item",
+                }],
+            }],
+        }],
+    }
+
+
 def route(responses):
     """urlopen stand-in: pick the answer by which website is being asked. A value may be an exception."""
     calls = []
@@ -350,6 +374,81 @@ class ProviderChainTests(TestCase):
                 external_lookup.lookup_barcode(BARCODE)
 
         request.assert_not_called()
+
+    @override_settings(EXTERNAL_LOOKUP_PROVIDERS=["openfoodfacts"],
+                       GEMINI_API_KEY="test-gemini-key",
+                       GEMINI_MODEL="gemini-3.8-flash")
+    def test_gemini_is_appended_after_existing_sources_and_uses_grounded_search(self):
+        fake = route({"openfoodfacts": open_facts_miss(),
+                      "generativelanguage.googleapis.com": gemini_hit(BARCODE)})
+
+        with patch("catalog.external_lookup.urllib.request.urlopen", fake):
+            found = external_lookup.lookup_barcode(BARCODE)
+
+        self.assertEqual(found["name"], "Gemini Product 750ml")
+        self.assertEqual(found["brand"], "Gemini Brand")
+        self.assertEqual(found["bottle_capacity_ml"], Decimal("750.00"))
+        self.assertEqual(found["source"], "Gemini web search")
+        self.assertEqual([request.get_method() for request in fake.requests], ["GET", "POST"])
+        gemini_request = fake.requests[-1]
+        self.assertEqual(gemini_request.full_url, "https://generativelanguage.googleapis.com/v1beta/interactions")
+        self.assertNotIn("test-gemini-key", gemini_request.full_url)
+        self.assertEqual(
+            {key.lower(): value for key, value in gemini_request.header_items()}["x-goog-api-key"],
+            "test-gemini-key",
+        )
+        self.assertEqual(gemini_request.get_header("Api-revision"), "2026-05-20")
+        body = json.loads(gemini_request.data)
+        self.assertEqual(body["model"], "gemini-3.8-flash")
+        self.assertEqual(body["tools"], [{"type": "google_search"}])
+        self.assertEqual(body["response_format"]["mime_type"], "application/json")
+        self.assertIn("openfoodfacts", external_lookup.enabled_providers())
+        self.assertEqual(external_lookup.enabled_providers()[-1], "gemini")
+
+    @override_settings(EXTERNAL_LOOKUP_PROVIDERS=["openfoodfacts"],
+                       GEMINI_API_KEY="test-gemini-key")
+    def test_gemini_is_not_called_when_an_existing_source_already_found_the_product(self):
+        fake = route({"openfoodfacts": open_facts(BARCODE)})
+
+        with patch("catalog.external_lookup.urllib.request.urlopen", fake):
+            found = external_lookup.lookup_barcode(BARCODE)
+
+        self.assertEqual(found["source"], "Open Food Facts")
+        self.assertEqual(len(fake.requests), 1)
+
+    @override_settings(EXTERNAL_LOOKUP_PROVIDERS=["gemini"], GEMINI_API_KEY="test-gemini-key")
+    def test_gemini_rejects_wrong_barcodes_and_uncited_results(self):
+        wrong_barcode = gemini_hit("5449000000996")
+        no_citations = gemini_hit(BARCODE)
+        no_citations["steps"][0]["content"][0]["annotations"] = []
+
+        for answer in (wrong_barcode, no_citations):
+            cache.clear()
+            fake = route({"generativelanguage.googleapis.com": answer})
+            with patch("catalog.external_lookup.urllib.request.urlopen", fake):
+                with self.assertRaises(external_lookup.ExternalLookupError):
+                    external_lookup.lookup_barcode(BARCODE)
+
+    @override_settings(EXTERNAL_LOOKUP_PROVIDERS=["gemini"], GEMINI_API_KEY="")
+    def test_gemini_without_an_api_key_fails_before_network_request(self):
+        with patch("catalog.external_lookup.urllib.request.urlopen") as request:
+            with self.assertRaisesMessage(external_lookup.ExternalLookupConfigurationError, "GEMINI_API_KEY"):
+                external_lookup.lookup_barcode(BARCODE)
+
+        request.assert_not_called()
+
+    @override_settings(EXTERNAL_LOOKUP_PROVIDERS=["gemini"], GEMINI_API_KEY="bad-gemini-key")
+    def test_gemini_rejected_key_is_reported_without_echoing_it(self):
+        error = HTTPError("https://generativelanguage.googleapis.com/v1beta/interactions",
+                          403, "invalid key", {}, None)
+        fake = route({"generativelanguage.googleapis.com": error})
+
+        with patch("catalog.external_lookup.urllib.request.urlopen", fake):
+            with self.assertRaises(external_lookup.ExternalLookupConfigurationError) as raised:
+                external_lookup.lookup_barcode(BARCODE)
+
+        self.assertIn("check GEMINI_API_KEY", str(raised.exception))
+        self.assertNotIn("bad-gemini-key", str(raised.exception))
 
     @override_settings(OPEN_FOOD_FACTS_ENABLED=False)
     def test_master_switch_off_asks_nobody(self):

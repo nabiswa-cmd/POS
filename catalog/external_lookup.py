@@ -1,8 +1,8 @@
 """Bounded online lookup for an unknown UPC/EAN/GTIN barcode.
 
 Sources are tried in order (see EXTERNAL_LOOKUP_PROVIDERS): Open Food Facts, Open Products Facts, UPCitemdb,
-Barcode Lookup, and optionally Grok web search. The first matching product supplies its name; later providers
-may fill missing image or bottle-capacity data. Your own catalogue is always checked before anything here is called."""
+Barcode Lookup, and optionally Grok and Gemini web search. The first matching product supplies its name; later
+providers may fill missing image or bottle-capacity data. Your own catalogue is always checked first."""
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 import json
@@ -21,6 +21,7 @@ from . import codes
 
 LOOKUP_TIMEOUT_SECONDS = 3
 GROK_TIMEOUT_SECONDS = 20
+GEMINI_TIMEOUT_SECONDS = 30
 MAX_RESPONSE_BYTES = 256 * 1024
 NOT_FOUND_CACHE_SECONDS = 6 * 60 * 60
 DETAILS_CACHE_SECONDS = 6 * 60 * 60
@@ -42,6 +43,19 @@ _VOLUME_RE = re.compile(
     r"(ml|millilit(?:er|re)s?|cl|centilit(?:er|re)s?|l|lit(?:er|re)s?)\b",
     re.IGNORECASE,
 )
+_AI_PRODUCT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "found": {"type": "boolean"},
+        "barcode": {"type": "string"},
+        "name": {"type": "string"},
+        "brand": {"type": "string"},
+        "size": {"type": "string"},
+        "image_urls": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["found", "barcode", "name", "brand", "size", "image_urls"],
+    "additionalProperties": False,
+}
 
 
 class ExternalLookupError(Exception):
@@ -254,19 +268,6 @@ def _grok_request(code):
     if not api_key:
         raise ExternalLookupConfigurationError("Grok web search is not configured; set XAI_API_KEY.")
 
-    schema = {
-        "type": "object",
-        "properties": {
-            "found": {"type": "boolean"},
-            "barcode": {"type": "string"},
-            "name": {"type": "string"},
-            "brand": {"type": "string"},
-            "size": {"type": "string"},
-            "image_urls": {"type": "array", "items": {"type": "string"}},
-        },
-        "required": ["found", "barcode", "name", "brand", "size", "image_urls"],
-        "additionalProperties": False,
-    }
     payload = {
         "model": "grok-4.7",
         "input": [
@@ -293,7 +294,7 @@ def _grok_request(code):
                 "type": "json_schema",
                 "name": "barcode_product",
                 "strict": True,
-                "schema": schema,
+                "schema": _AI_PRODUCT_SCHEMA,
             },
         },
     }
@@ -304,6 +305,44 @@ def _grok_request(code):
             "Accept": "application/json",
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
+            "User-Agent": "WinesPOS/1.0 (https://github.com/nabiswa-cmd/POS)",
+        },
+        method="POST",
+    )
+
+
+def _gemini_request(code):
+    api_key = getattr(settings, "GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise ExternalLookupConfigurationError("Gemini web search is not configured; set GEMINI_API_KEY.")
+    model = getattr(settings, "GEMINI_MODEL", "gemini-3.8-flash").strip()
+    if not model:
+        raise ExternalLookupConfigurationError("GEMINI_MODEL is not configured.")
+
+    payload = {
+        "model": model,
+        "input": (
+            f"Find the retail product with the exact GTIN/EAN/UPC barcode {code} using Google Search. "
+            "Only set found=true if a reliable web source identifies that exact barcode. Do not guess or "
+            "infer details. Return the barcode exactly as verified by the source, the printed product name, "
+            "brand, explicit package volume if stated, and direct HTTPS product-image URLs if available. "
+            "If there is no exact match, set found=false and leave all other fields empty."
+        ),
+        "tools": [{"type": "google_search"}],
+        "response_format": {
+            "type": "text",
+            "mime_type": "application/json",
+            "schema": _AI_PRODUCT_SCHEMA,
+        },
+    }
+    return urllib.request.Request(
+        "https://generativelanguage.googleapis.com/v1beta/interactions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+            "Api-Revision": "2026-05-20",
             "User-Agent": "WinesPOS/1.0 (https://github.com/nabiswa-cmd/POS)",
         },
         method="POST",
@@ -339,11 +378,47 @@ def _grok_details(payload, requested_code, label="Grok web search"):
         product = json.loads(output_text)
     except json.JSONDecodeError as exc:
         raise ExternalLookupError(f"{label} returned unreadable product data.") from exc
+    return _grounded_ai_details(product, requested_code, payload.get("citations"), label)
+
+
+def _gemini_details(payload, requested_code, label="Gemini web search"):
+    if not isinstance(payload, dict) or not isinstance(payload.get("steps"), list):
+        raise ExternalLookupError(f"{label} returned an invalid response.")
+
+    text_parts, citations = [], []
+    for step in payload["steps"]:
+        if not isinstance(step, dict) or step.get("type") != "model_output":
+            continue
+        content = step.get("content")
+        if not isinstance(content, list):
+            continue
+        for block in content:
+            if not isinstance(block, dict) or block.get("type") != "text":
+                continue
+            if isinstance(block.get("text"), str):
+                text_parts.append(block["text"])
+            annotations = block.get("annotations")
+            if isinstance(annotations, list):
+                citations.extend(
+                    annotation.get("url")
+                    for annotation in annotations
+                    if isinstance(annotation, dict) and annotation.get("type") == "url_citation"
+                )
+    output_text = "".join(text_parts)
+    if not output_text:
+        raise ExternalLookupError(f"{label} returned no product details.")
+    try:
+        product = json.loads(output_text)
+    except json.JSONDecodeError as exc:
+        raise ExternalLookupError(f"{label} returned unreadable product data.") from exc
+    return _grounded_ai_details(product, requested_code, citations, label)
+
+
+def _grounded_ai_details(product, requested_code, citations, label):
     if not isinstance(product, dict) or not isinstance(product.get("found"), bool):
         raise ExternalLookupError(f"{label} returned invalid product details.")
     if not product["found"]:
         return None
-
     returned_code = codes.from_scanner(str(product.get("barcode") or ""))
     if returned_code not in codes.lookup_candidates(requested_code):
         raise ExternalLookupError(f"{label} could not verify the requested barcode.")
@@ -351,7 +426,6 @@ def _grok_details(payload, requested_code, label="Grok web search"):
     if not name:
         raise ExternalLookupError(f"{label} did not return a product name.")
 
-    citations = payload.get("citations")
     if not isinstance(citations, list) or not any(_is_https_citation(url) for url in citations):
         raise ExternalLookupError(f"{label} did not cite a web source.")
 
@@ -500,8 +574,15 @@ PROVIDERS = {
         "not_found_http": (),
         "api_key_required": True,
     },
+    "gemini": {
+        "label": "Gemini web search",
+        "request_builder": _gemini_request,
+        "parse": _gemini_details,
+        "not_found_http": (),
+        "api_key_required": True,
+    },
 }
-DEFAULT_PROVIDERS = ("openfoodfacts", "openproductsfacts", "upcitemdb", "barcodelookup", "grok")
+DEFAULT_PROVIDERS = ("openfoodfacts", "openproductsfacts", "upcitemdb", "barcodelookup", "grok", "gemini")
 
 
 def enabled_providers():
@@ -512,6 +593,8 @@ def enabled_providers():
         name = str(name).strip().lower()
         if name in PROVIDERS and name not in seen:
             seen.append(name)
+    if getattr(settings, "GEMINI_API_KEY", "").strip() and "gemini" not in seen:
+        seen.append("gemini")
     return seen
 
 
@@ -540,7 +623,10 @@ def _lookup_one(name, code):
             },
         )
     try:
-        timeout = GROK_TIMEOUT_SECONDS if name == "grok" else LOOKUP_TIMEOUT_SECONDS
+        timeout = {
+            "grok": GROK_TIMEOUT_SECONDS,
+            "gemini": GEMINI_TIMEOUT_SECONDS,
+        }.get(name, LOOKUP_TIMEOUT_SECONDS)
         with urllib.request.urlopen(request, timeout=timeout) as response:
             body = response.read(MAX_RESPONSE_BYTES + 1)
     except urllib.error.HTTPError as exc:
@@ -548,7 +634,10 @@ def _lookup_one(name, code):
             cache.set(cache_key, True, timeout=NOT_FOUND_CACHE_SECONDS)
             return None
         if exc.code in (401, 403) and provider.get("api_key_required"):
-            instruction = "check XAI_API_KEY" if name == "grok" else "check the integration settings"
+            instruction = {
+                "grok": "check XAI_API_KEY",
+                "gemini": "check GEMINI_API_KEY",
+            }.get(name, "check the integration settings")
             raise ExternalLookupConfigurationError(
                 f"{label} rejected the API key; {instruction}.") from None
         if exc.code == 429:
@@ -606,7 +695,7 @@ def lookup_barcode(raw_code):
     failures, configuration_failures, answered = [], [], False
     first_match = None
     for name in enabled_providers():
-        if name == "grok" and first_match is not None:
+        if name in ("grok", "gemini") and first_match is not None:
             continue
         try:
             details = _lookup_one(name, code)

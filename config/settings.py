@@ -74,6 +74,8 @@ DEBUG = env_bool("DJANGO_DEBUG", True)
 OPEN_FOOD_FACTS_ENABLED = env_bool("OPEN_FOOD_FACTS_ENABLED", True)
 BARCODE_LOOKUP_API_KEY = env("BARCODE_LOOKUP_API_KEY", "").strip()
 XAI_API_KEY = env("XAI_API_KEY", "").strip()
+GEMINI_API_KEY = env("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = env("GEMINI_MODEL", "gemini-3.8-flash").strip()
 GROQ_API_KEY = env("GROQ_API_KEY", "").strip()
 GROQ_MODEL = env("GROQ_MODEL", "openai/gpt-oss-120b").strip()
 

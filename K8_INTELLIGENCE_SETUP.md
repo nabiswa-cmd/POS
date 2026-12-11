@@ -15,6 +15,18 @@ EXTERNAL_LOOKUP_PROVIDERS=openfoodfacts,openproductsfacts,upcitemdb
 
 The three default barcode sources do not require a separate API key. Paid providers can be enabled explicitly with their own credentials if the shop chooses to configure them. The normal scan path does not call Groq for every product: public barcode results are cached for six hours, and Groq is used for the natural-language assistant. This avoids spending LLM tokens for deterministic barcode retrieval.
 
+## Add Gemini to product barcode lookup
+
+Gemini is an optional final web-search fallback for unknown product barcodes. Add its key to the server's `.env`; keep the key out of templates and browser code:
+
+```dotenv
+OPEN_FOOD_FACTS_ENABLED=True
+GEMINI_API_KEY=your_google_ai_studio_key
+GEMINI_MODEL=gemini-3.8-flash
+```
+
+When `GEMINI_API_KEY` is present, Gemini is added after the configured lookup providers automatically. Existing barcode databases and Grok remain in the chain. Gemini uses Google Search grounding, and its result is accepted only when it reports the exact scanned barcode and includes an HTTPS citation. Google Search grounding may incur usage charges. Restart the POS service after adding the key.
+
 ## What the assistant can answer
 
 - Natural-language shop questions, greetings, common spelling mistakes and follow-up date questions.
