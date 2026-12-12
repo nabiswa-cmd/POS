@@ -46,6 +46,7 @@ kbd{font:600 11px var(--sans);padding:1px 6px;border-radius:3px;background:var(-
 .pill{padding:1px 9px;border:1px solid var(--line-strong);border-radius:99px;font-size:11px}
 .pill.owner{border-color:var(--ok);color:var(--ok)}.pill.bad{border-color:var(--bad);color:var(--bad);text-decoration:none}
 #conn:not(.bad)::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--ok)}
+#printer-status:not(.bad)::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--ok)}
 .theme-toggle,#pwa-install{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:26px;min-width:30px;padding:0 8px;border:1px solid var(--line-strong);border-radius:4px;color:var(--text);cursor:pointer;font-size:12px}
 #local-fallback-link[hidden],#pwa-install[hidden]{display:none!important}
 .theme-toggle svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
@@ -516,6 +517,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
     <span id="ownerpill" class="pill owner" hidden>Owner: no approvals needed</span>
     <span class="grow"></span>
     <span id="conn" class="pill">Server OK</span>
+    <span id="printer-status" class="pill" role="status" aria-live="polite" hidden>Printer status unknown</span>
     <a id="local-fallback-link" class="pill bad" href="/offline/" hidden>Local connection options</a>
     <span id="clock"></span>
     <button type="button" id="pwa-install" class="ghost" data-pwa-install hidden>Install</button>
@@ -660,6 +662,21 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
   function fmt(x) { var n = Number(x); if (!isFinite(n)) return "0.00"; return n.toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function say(text, kind) { var m = $("msg"); m.textContent = text || ""; m.className = kind || ""; }
+  window.addEventListener("winespos-printer-status", function (event) {
+    var status = $("printer-status");
+    var state = event.detail && event.detail.state;
+    var labels = {
+      ready: "Printer ready",
+      offline: "Printer OFF - reconnect",
+      attention: "Printer not ready - check connection",
+      unconfigured: "Printer not configured",
+      unknown: "Printer status unknown"
+    };
+    status.textContent = labels[state] || labels.unknown;
+    status.className = "pill" + (state === "ready" ? "" : " bad");
+    status.title = "Based on the state reported by Windows and the printer driver; some USB printers may not report disconnection until a print is attempted.";
+    status.hidden = false;
+  });
   window.addEventListener("winespos-print-result", function (event) {
     var result = event.detail || {};
     if (result.message) say(result.message, result.success ? "ok" : "err");

@@ -52,6 +52,6 @@ def load_client_env_file(path=None):
     if not path.is_file():
         return False
     for key, value in parse_env(path.read_text(encoding="utf-8")).items():
-        if key == "WINESPOS_SERVER_URL":
+        if key in ("WINESPOS_SERVER_URL", "WINESPOS_RECEIPT_PRINTER"):
             os.environ.setdefault(key, value)
     return True

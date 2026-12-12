@@ -31,13 +31,17 @@ def _clean(value):
     return value
 
 
-def build_values(role, *, root, existing=None, lan_host="", server_url="", port=8000, sync_url="", sync_token="", remote_host=""):
+def build_values(role, *, root, existing=None, lan_host="", server_url="", port=8000, sync_url="", sync_token="",
+                 remote_host="", receipt_printer=""):
     """The settings for this PC. `existing` (a dict from an earlier run) wins for every secret."""
     existing = dict(existing or {})
     if role == "till":
         if not server_url.startswith(("http://", "https://")):
             raise ConfigError("A till PC needs the server's address, e.g. http://192.168.1.10:8000")
-        return {"WINESPOS_SERVER_URL": server_url.rstrip("/")}
+        values = {"WINESPOS_SERVER_URL": server_url.rstrip("/")}
+        if receipt_printer:
+            values["WINESPOS_RECEIPT_PRINTER"] = _clean(receipt_printer)
+        return values
     if role != "server":
         raise ConfigError("Role must be 'server' or 'till'.")
     root = Path(root)
@@ -52,7 +56,9 @@ def build_values(role, *, root, existing=None, lan_host="", server_url="", port=
             raise ConfigError("The online server address must start with https:// and the sync token must be at least 16 characters.")
         sync_values = {"SYNC_ENABLED": "true", "SYNC_SERVER_URL": sync_url.rstrip("/"), "SYNC_TOKEN": sync_token}
     remote_values = {"DJANGO_CSRF_TRUSTED_ORIGINS": ",".join(f"https://{h}" for h in remote_hosts)} if remote_hosts else {}
+    printer_values = {"WINESPOS_RECEIPT_PRINTER": _clean(receipt_printer)} if receipt_printer else {}
     return {
+        **printer_values,
         **sync_values,
         **remote_values,
         "DJANGO_DEBUG": "false",
@@ -122,6 +128,7 @@ def main(argv=None):
     p.add_argument("--sync-url", default="", help="Server PC: the online server's address, e.g. https://pos.example.com")
     p.add_argument("--sync-token", default="", help="Server PC: the sync token (or set WINESPOS_SYNC_TOKEN in the environment).")
     p.add_argument("--remote-host", default="", help="Server PC: the address people use to reach this shop remotely, e.g. shop.example.com")
+    p.add_argument("--receipt-printer", default="", help="Installed Windows printer queue for local receipts on this PC.")
     p.add_argument("--force", action="store_true", help="Generate new secrets even if a settings file exists (breaks saved logins).")
     p.add_argument("--provision-db", action="store_true", help="Server PC: create the PostgreSQL login and database.")
     p.add_argument("--require-new-db", action="store_true",
@@ -134,7 +141,9 @@ def main(argv=None):
     try:
         values = build_values(a.role, root=paths.data_root(), existing=existing, lan_host=a.lan_host,
                               server_url=a.server_url, port=a.port,
-                              sync_url=a.sync_url, remote_host=a.remote_host, sync_token=a.sync_token or os.environ.get("WINESPOS_SYNC_TOKEN", ""))
+                              sync_url=a.sync_url, remote_host=a.remote_host,
+                              sync_token=a.sync_token or os.environ.get("WINESPOS_SYNC_TOKEN", ""),
+                              receipt_printer=a.receipt_printer)
     except ConfigError as exc:
         print(f"Cannot configure: {exc}", file=sys.stderr)
         return 2
@@ -142,7 +151,10 @@ def main(argv=None):
     merged = {**{k: v for k, v in existing.items() if k not in values}, **values}
     write_env(path, render_env(merged))
     print(f"Settings written to {path}")
-    write_env(paths.client_env_file_path(), render_env({"WINESPOS_SERVER_URL": values["WINESPOS_SERVER_URL"]}))
+    client_values = {"WINESPOS_SERVER_URL": values["WINESPOS_SERVER_URL"]}
+    if values.get("WINESPOS_RECEIPT_PRINTER"):
+        client_values["WINESPOS_RECEIPT_PRINTER"] = values["WINESPOS_RECEIPT_PRINTER"]
+    write_env(paths.client_env_file_path(), render_env(client_values))
     if a.role == "server":
         for folder in ("media", "backups"):
             (paths.data_root() / "data" / folder).mkdir(parents=True, exist_ok=True)

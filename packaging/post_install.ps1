@@ -95,13 +95,16 @@ try {
             if ($lines.Count -ge 1) { $managerPw = $lines[0] }
             if ($lines.Count -ge 2) { $pgAdminPw = $lines[1] }
             if ($lines.Count -ge 3) { $syncToken = $lines[2].Trim() }
+            if ($lines.Count -ge 4) { $PrinterName = $lines[3].Trim() }
         }
         Remove-Item $SecretsFile -Force
     }
 
     if ($Role -eq "till") {
         Step "Configuring this PC as a till"
-        Run $Admin @("configure", "--role", "till", "--server-url", $ServerUrl)
+        $configureArgs = @("configure", "--role", "till", "--server-url", $ServerUrl)
+        if ($PrinterName) { $configureArgs += @("--receipt-printer", $PrinterName) }
+        Run $Admin $configureArgs
         Lock-File $EnvFile $true          # holds only the server address, so cashiers may read it
         Lock-File $ClientEnvFile $true
         if ($PrinterPairingCode) {
@@ -159,6 +162,7 @@ try {
         if ($RemoteHost -and ($RemoteHost -split ",") -notcontains $syncHost) { $RemoteHost = "$RemoteHost,$syncHost" }
         if ($RemoteHost) { $cfgArgs += @("--remote-host", $RemoteHost); Write-Host "Remote access address: $RemoteHost" }
     }
+    if ($PrinterName) { $cfgArgs += @("--receipt-printer", $PrinterName) }
     Step "Stopping existing shop tasks"
     Stop-ExistingTask "WinesPOS Backup"
     Stop-ExistingTask "WinesPOS Printer"

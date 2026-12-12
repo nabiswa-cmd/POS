@@ -64,6 +64,8 @@ var
   DevicePage: TWizardPage;
   PrinterTypeCombo: TNewComboBox;
   PrinterNameCombo: TNewComboBox;
+  PrinterRefreshButton: TNewButton;
+  PrinterListStatus: TNewStaticText;
   ScannerModeCombo: TNewComboBox;
   SyncPage: TInputQueryWizardPage;
 
@@ -91,21 +93,55 @@ procedure LoadPrinterNames;
 var
   PrinterFile, PowerShell, Arguments: String;
   Code, I: Integer;
+  PrinterName, SelectedName: String;
+  Loaded: Boolean;
   Names: TArrayOfString;
 begin
+  SelectedName := '';
+  if PrinterNameCombo.ItemIndex >= 0 then
+    SelectedName := PrinterNameCombo.Items[PrinterNameCombo.ItemIndex];
+  PrinterNameCombo.Items.Clear();
+  PrinterListStatus.Caption := 'Checking Windows printer queues...';
+
   PrinterFile := ExpandConstant('{tmp}\winespos-printers.txt');
   DeleteFile(PrinterFile);
   PowerShell := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
-  Arguments := '-NoProfile -Command "$p=Get-Printer -ErrorAction SilentlyContinue; ' +
-    'if (!$p) {$p=Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue}; ' +
-    '$p | ForEach-Object {$_.Name} | Set-Content -LiteralPath ''' + PrinterFile + ''' -Encoding UTF8"';
-  if Exec(PowerShell, Arguments, '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) and LoadStringsFromFile(PrinterFile, Names) then
+  Arguments := '-NoProfile -Command "$ErrorActionPreference=''Stop''; ' +
+    'try {$p=@(Get-Printer -ErrorAction Stop)} catch {$p=@()}; ' +
+    'if ($p.Count -eq 0) {try {$p=@(Get-CimInstance Win32_Printer -ErrorAction Stop)} catch {$p=@()}}; ' +
+    'if ($p.Count -gt 0) {$p | ForEach-Object {$_.Name} | Set-Content -LiteralPath ''' + PrinterFile + ''' -Encoding UTF8} ' +
+    'else {New-Item -ItemType File -Force -Path ''' + PrinterFile + ''' | Out-Null}"';
+  Loaded := False;
+  if Exec(PowerShell, Arguments, '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
+    Loaded := LoadStringsFromFile(PrinterFile, Names);
+  if Loaded then
   begin
     for I := 0 to GetArrayLength(Names) - 1 do
-      if Trim(Names[I]) <> '' then
-        PrinterNameCombo.Items.Add(Trim(Names[I]));
+    begin
+      PrinterName := Trim(Names[I]);
+      if (I = 0) and (Length(PrinterName) > 0) and (PrinterName[1] = #$FEFF) then
+        Delete(PrinterName, 1, 1);
+      if (PrinterName <> '') and (PrinterNameCombo.Items.IndexOf(PrinterName) < 0) then
+      begin
+        PrinterNameCombo.Items.Add(PrinterName);
+        if CompareText(PrinterName, SelectedName) = 0 then
+          PrinterNameCombo.ItemIndex := PrinterNameCombo.Items.Count - 1;
+      end;
+    end;
   end;
   DeleteFile(PrinterFile);
+
+  if not Loaded then
+    PrinterListStatus.Caption := 'Could not read Windows printers. Try Refresh.'
+  else if PrinterNameCombo.Items.Count = 0 then
+    PrinterListStatus.Caption := 'No queues found. Install driver, then refresh.'
+  else
+    PrinterListStatus.Caption := 'Found ' + IntToStr(PrinterNameCombo.Items.Count) + ' printer queue(s).';
+end;
+
+procedure PrinterRefreshButtonClick(Sender: TObject);
+begin
+  LoadPrinterNames;
 end;
 
 function SelectedPrinterType: String;
@@ -172,7 +208,7 @@ begin
   PrinterPage.Add('One-time pairing code:', True);
 
   DevicePage := CreateCustomPage(PrinterPage.ID, 'Connected devices',
-    'Choose the local printer and scanner mode. USB barcode scanners act as keyboard devices and are not listed as Windows printers.');
+    'Choose a Windows-installed printer queue. Connect the printer and install its Windows driver first. USB barcode scanners act as keyboard devices and are not listed as Windows printers.');
   AddCombo(DevicePage.Surface, 'Printer type:', 8, PrinterTypeCombo);
   PrinterTypeCombo.Items.Add('Receipt printer');
   PrinterTypeCombo.Items.Add('Label printer');
@@ -180,9 +216,23 @@ begin
   PrinterTypeCombo.ItemIndex := 0;
 
   AddCombo(DevicePage.Surface, 'Installed Windows printer queue (optional):', 76, PrinterNameCombo);
-  LoadPrinterNames;
+  PrinterRefreshButton := TNewButton.Create(WizardForm);
+  PrinterRefreshButton.Parent := DevicePage.Surface;
+  PrinterRefreshButton.Left := 0;
+  PrinterRefreshButton.Top := ScaleY(126);
+  PrinterRefreshButton.Width := ScaleX(92);
+  PrinterRefreshButton.Height := ScaleY(23);
+  PrinterRefreshButton.Caption := 'Refresh';
+  PrinterRefreshButton.OnClick := @PrinterRefreshButtonClick;
 
-  AddCombo(DevicePage.Surface, 'Barcode scanner:', 144, ScannerModeCombo);
+  PrinterListStatus := TNewStaticText.Create(WizardForm);
+  PrinterListStatus.Parent := DevicePage.Surface;
+  PrinterListStatus.Left := ScaleX(100);
+  PrinterListStatus.Top := ScaleY(130);
+  PrinterListStatus.Width := DevicePage.Surface.ClientWidth - ScaleX(100);
+  PrinterListStatus.Caption := 'The list is refreshed when this page opens.';
+
+  AddCombo(DevicePage.Surface, 'Barcode scanner:', 154, ScannerModeCombo);
   ScannerModeCombo.Items.Add('USB scanner and camera');
   ScannerModeCombo.Items.Add('USB scanner only');
   ScannerModeCombo.Items.Add('Camera scanner only');
@@ -196,6 +246,16 @@ begin
   SyncPage.Add('Sync token (the same long text as on the online server):', True);
 end;
 
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = DevicePage.ID then
+  begin
+    LoadPrinterNames;
+    PrinterTypeCombo.Enabled := not IsServer;
+    ScannerModeCombo.Enabled := not IsServer;
+  end;
+end;
+
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := False;
@@ -206,8 +266,6 @@ begin
   if PageID = TillPage.ID then
     Result := IsServer;
   if PageID = PrinterPage.ID then
-    Result := IsServer;
-  if PageID = DevicePage.ID then
     Result := IsServer;
 end;
 
@@ -324,8 +382,8 @@ begin
   end;
   if CurPageID = DevicePage.ID then
   begin
-    if (Trim(PrinterPage.Values[0]) = '') and
-       ((SelectedPrinterName <> '') or (PrinterTypeCombo.ItemIndex <> 0) or (ScannerModeCombo.ItemIndex <> 0)) then
+    if (not IsServer) and (Trim(PrinterPage.Values[0]) = '') and
+       ((PrinterTypeCombo.ItemIndex <> 0) or (ScannerModeCombo.ItemIndex <> 0)) then
     begin
       MsgBox('Enter a one-time pairing code to save these device settings to the online POS, or restore the default selections.', mbError, MB_OK);
       Result := False;
@@ -346,7 +404,8 @@ begin
           '" -AppDir "' + ExpandConstant('{app}') + '"';
   if IsServer then
   begin
-    SaveStringToFile(SecretsPath, AccountPage.Values[0] + #13#10 + AccountPage.Values[2] + #13#10 + Trim(SyncPage.Values[1]) + #13#10, False);
+    SaveStringToFile(SecretsPath, AccountPage.Values[0] + #13#10 + AccountPage.Values[2] + #13#10 +
+      Trim(SyncPage.Values[1]) + #13#10 + SelectedPrinterName + #13#10, False);
     Args := Args + ' -Role server -ShopName "' + Trim(ShopPage.Values[0]) + '" -ManagerUser "' + Trim(ShopPage.Values[1]) +
             '" -SecretsFile "' + SecretsPath + '"';
     if Trim(ShopPage.Values[2]) <> '' then

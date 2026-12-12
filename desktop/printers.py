@@ -19,6 +19,33 @@ def list_printers():
     return QPrinterInfo.availablePrinterNames()
 
 
+def classify_printer_status(printer_name, available_names, state_name):
+    if not printer_name:
+        return "unconfigured"
+    if printer_name not in available_names:
+        return "offline"
+    if state_name in ("Error", "Aborted"):
+        return "attention"
+    if state_name in ("Idle", "Active"):
+        return "ready"
+    return "unknown"
+
+
+def local_printer_status(printer_name):
+    from PySide6.QtPrintSupport import QPrinterInfo
+
+    name = printer_name.strip()
+    if not name:
+        return "unconfigured"
+    available_names = QPrinterInfo.availablePrinterNames()
+    if name not in available_names:
+        return "offline"
+    info = QPrinterInfo.printerInfo(name)
+    if info.isNull():
+        return "offline"
+    return classify_printer_status(name, available_names, info.state().name)
+
+
 def test_print(name):
     from PySide6.QtGui import QPainter
     from PySide6.QtPrintSupport import QPrinter, QPrinterInfo

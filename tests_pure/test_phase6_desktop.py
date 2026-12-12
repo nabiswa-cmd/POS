@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from desktop import configure, launcher, main as desktop_main, paths
+from desktop.printers import classify_printer_status
 
 
 class EnvEdit(contextlib.ExitStack):
@@ -37,6 +38,10 @@ class BuildValuesTests(unittest.TestCase):
         self.assertNotEqual(v["DJANGO_SECRET_KEY"], v["INTEGRATION_SETTINGS_KEY"])
         self.assertEqual(v["DJANGO_ALLOWED_HOSTS"], "localhost,127.0.0.1")
 
+    def test_server_receipt_printer_is_saved_in_settings(self):
+        v = configure.build_values("server", root=Path("/x"), receipt_printer="EPSON L3350 Series")
+        self.assertEqual(v["WINESPOS_RECEIPT_PRINTER"], "EPSON L3350 Series")
+
     def test_a_second_till_opens_the_server_to_the_shop_network_only_when_asked(self):
         v = configure.build_values("server", root=Path("/x"), lan_host="192.168.1.10")
         self.assertEqual(v["WINESPOS_BIND"], "0.0.0.0")
@@ -53,6 +58,12 @@ class BuildValuesTests(unittest.TestCase):
     def test_till_pc_only_needs_the_server_address(self):
         self.assertEqual(configure.build_values("till", root=Path("/x"), server_url="http://192.168.1.10:8000/"),
                          {"WINESPOS_SERVER_URL": "http://192.168.1.10:8000"})
+        self.assertEqual(
+            configure.build_values("till", root=Path("/x"), server_url="http://192.168.1.10:8000",
+                                   receipt_printer="EPSON L3350 Series"),
+            {"WINESPOS_SERVER_URL": "http://192.168.1.10:8000",
+             "WINESPOS_RECEIPT_PRINTER": "EPSON L3350 Series"},
+        )
         for bad in ("", "192.168.1.10", "ftp://x"):
             with self.assertRaises(configure.ConfigError):
                 configure.build_values("till", root=Path("/x"), server_url=bad)
@@ -95,6 +106,16 @@ class PrintSignalTests(unittest.TestCase):
         self.assertEqual(requests, [None, frame])
 
 
+class PrinterStatusTests(unittest.TestCase):
+    def test_printer_status_distinguishes_unconfigured_offline_and_driver_reported_states(self):
+        names = ["EPSON L3350 Series"]
+        self.assertEqual(classify_printer_status("", names, "Idle"), "unconfigured")
+        self.assertEqual(classify_printer_status(names[0], [], "Idle"), "offline")
+        self.assertEqual(classify_printer_status(names[0], names, "Idle"), "ready")
+        self.assertEqual(classify_printer_status(names[0], names, "Error"), "attention")
+        self.assertEqual(classify_printer_status(names[0], names, "Other"), "unknown")
+
+
 class MainConfigureTests(unittest.TestCase):
     def run_configure(self, root, *args):
         with EnvEdit(root), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -104,12 +125,16 @@ class MainConfigureTests(unittest.TestCase):
 
     def test_first_run_creates_the_settings_file_and_folders_and_rerun_keeps_secrets_and_hand_edits(self):
         with tempfile.TemporaryDirectory() as tmp:
-            code, first = self.run_configure(tmp, "--role", "server")
+            code, first = self.run_configure(tmp, "--role", "server", "--receipt-printer", "EPSON L3350 Series")
             self.assertEqual(code, 0)
+            self.assertEqual(first["WINESPOS_RECEIPT_PRINTER"], "EPSON L3350 Series")
             self.assertTrue((Path(tmp) / "data" / "backups").is_dir() and (Path(tmp) / "data" / "media").is_dir())
             client_env = Path(tmp) / "config" / "winespos-client.env"
             client_values = paths.parse_env(client_env.read_text(encoding="utf-8"))
-            self.assertEqual(client_values, {"WINESPOS_SERVER_URL": "http://127.0.0.1:8000"})
+            self.assertEqual(client_values, {
+                "WINESPOS_SERVER_URL": "http://127.0.0.1:8000",
+                "WINESPOS_RECEIPT_PRINTER": "EPSON L3350 Series",
+            })
             self.assertNotIn("DB_PASSWORD", client_values)
             if os.name != "nt":
                 mode = stat.S_IMODE((Path(tmp) / "config" / "winespos.env").stat().st_mode)
@@ -128,6 +153,19 @@ class MainConfigureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             code, v = self.run_configure(tmp, "--role", "till", "--server-url", "http://192.168.1.10:8000")
             self.assertEqual((code, v), (0, {"WINESPOS_SERVER_URL": "http://192.168.1.10:8000"}))
+
+    def test_till_saves_its_local_receipt_printer_for_the_desktop_app(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, values = self.run_configure(
+                tmp, "--role", "till", "--server-url", "http://192.168.1.10:8000",
+                "--receipt-printer", "EPSON L3350 Series",
+            )
+            self.assertEqual(code, 0)
+            self.assertEqual(values["WINESPOS_RECEIPT_PRINTER"], "EPSON L3350 Series")
+            client_values = paths.parse_env(
+                (Path(tmp) / "config" / "winespos-client.env").read_text(encoding="utf-8")
+            )
+            self.assertEqual(client_values["WINESPOS_RECEIPT_PRINTER"], "EPSON L3350 Series")
 
     def test_bad_till_address_fails_with_a_message_not_a_traceback(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -174,13 +212,18 @@ class PathsAndMainTests(unittest.TestCase):
     def test_client_env_loader_ignores_secret_values(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "client.env"
-            path.write_text("WINESPOS_SERVER_URL=http://127.0.0.1:8000\nDB_PASSWORD=not-for-clients\n")
+            path.write_text("WINESPOS_SERVER_URL=http://127.0.0.1:8000\n"
+                            "WINESPOS_RECEIPT_PRINTER=EPSON L3350 Series\n"
+                            "DB_PASSWORD=not-for-clients\n")
             os.environ.pop("WINESPOS_SERVER_URL", None)
+            os.environ.pop("WINESPOS_RECEIPT_PRINTER", None)
             os.environ.pop("DB_PASSWORD", None)
             self.assertTrue(paths.load_client_env_file(path))
             self.assertEqual(os.environ["WINESPOS_SERVER_URL"], "http://127.0.0.1:8000")
+            self.assertEqual(os.environ["WINESPOS_RECEIPT_PRINTER"], "EPSON L3350 Series")
             self.assertNotIn("DB_PASSWORD", os.environ)
             os.environ.pop("WINESPOS_SERVER_URL", None)
+            os.environ.pop("WINESPOS_RECEIPT_PRINTER", None)
 
     def test_gui_commands_load_only_the_public_client_settings(self):
         with unittest.mock.patch("desktop.paths.load_client_env_file") as client_loader, \

@@ -243,8 +243,15 @@ def main(argv=None):
                 self._lock_shortcut.activated.connect(self._request_lock)
             self._printer = None
             self._receipt_print_pending = False
+            self._local_printer_name = os.environ.get("WINESPOS_RECEIPT_PRINTER", "").strip()
             connect_print_handlers(self.view, self.print_requested)
             self.view.printFinished.connect(self._print_finished)
+            if args.mode == "pos":
+                self._printer_status_timer = QTimer(self)
+                self._printer_status_timer.setInterval(5000)
+                self._printer_status_timer.timeout.connect(self._check_printer_status)
+                self._printer_status_timer.start()
+                self.view.loadFinished.connect(self._check_printer_status)
             self.view.load(QUrl(args.server.rstrip("/") + MODES[args.mode]))
 
         def _request_lock(self):
@@ -332,6 +339,7 @@ def main(argv=None):
             )
 
         def _prepare_receipt_print(self, pdf_data, width_px, height_px, printer_name):
+            printer_name = self._local_printer_name or printer_name
             if not printer_name:
                 self._finish_receipt_print(
                     False,
@@ -346,6 +354,33 @@ def main(argv=None):
                 return
             self._finish_receipt_print(True, "Receipt handed to the Windows printer queue.")
 
+        def _check_printer_status(self, loaded=True):
+            if args.mode != "pos" or not loaded:
+                return
+            if self._local_printer_name:
+                self._publish_printer_status()
+                return
+            self.view.page().runJavaScript(
+                "fetch('/api/receipt/printer/', {credentials:'same-origin', cache:'no-store'})"
+                ".then(function(r){return r.ok?r.json():Promise.reject();})"
+                ".then(function(d){return d.printer_name || '';}).catch(function(){return null;})",
+                self._printer_name_for_status,
+            )
+
+        def _printer_name_for_status(self, printer_name):
+            if isinstance(printer_name, str) and printer_name.strip():
+                self._local_printer_name = printer_name.strip()
+            self._publish_printer_status()
+
+        def _publish_printer_status(self):
+            from desktop.printers import local_printer_status
+
+            status = local_printer_status(self._local_printer_name)
+            self.view.page().runJavaScript(
+                "window.dispatchEvent(new CustomEvent('winespos-printer-status', "
+                f"{{detail:{{state:{json.dumps(status)}}}}}));"
+            )
+
         def _finish_receipt_print(self, succeeded, message):
             self._receipt_print_pending = False
             self.view.page().runJavaScript(
@@ -356,9 +391,12 @@ def main(argv=None):
                 QMessageBox.warning(self, TITLES[args.mode], message)
 
         def _print_with_settings(self, printer_name):
+            printer_name = self._local_printer_name or printer_name
             if printer_name is None:
                 QMessageBox.warning(self, TITLES[args.mode], "Could not read the receipt printer setting from the shop server.")
             elif printer_name:
+                self._local_printer_name = printer_name.strip()
+                self._publish_printer_status()
                 self.print_receipt(printer_name)
             else:
                 self._show_print_preview()
