@@ -68,6 +68,33 @@ class BuildValuesTests(unittest.TestCase):
         self.assertEqual(paths.parse_env(configure.render_env(v)), v)
 
 
+class PrintSignalTests(unittest.TestCase):
+    def test_main_page_and_iframe_print_requests_reach_the_handler(self):
+        class Signal:
+            def __init__(self):
+                self.callback = None
+
+            def connect(self, callback):
+                self.callback = callback
+
+            def emit(self, *args):
+                self.callback(*args)
+
+        class View:
+            printRequested = Signal()
+            printRequestedByFrame = Signal()
+
+        view = View()
+        requests = []
+        launcher.connect_print_handlers(view, lambda frame=None: requests.append(frame))
+
+        view.printRequested.emit()
+        frame = object()
+        view.printRequestedByFrame.emit(frame)
+
+        self.assertEqual(requests, [None, frame])
+
+
 class MainConfigureTests(unittest.TestCase):
     def run_configure(self, root, *args):
         with EnvEdit(root), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):

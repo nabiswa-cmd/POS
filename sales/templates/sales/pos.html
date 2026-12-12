@@ -660,6 +660,10 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
   function fmt(x) { var n = Number(x); if (!isFinite(n)) return "0.00"; return n.toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function say(text, kind) { var m = $("msg"); m.textContent = text || ""; m.className = kind || ""; }
+  window.addEventListener("winespos-print-result", function (event) {
+    var result = event.detail || {};
+    if (result.message) say(result.message, result.success ? "ok" : "err");
+  });
   function isCoarsePointer() { return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches); }
   function focusScan() { if (!S.stack.length && !isCoarsePointer()) { (document.body.classList.contains("quick-mode") ? $("quick-search") : $("scan")).focus(); } }
   function lockPos() {

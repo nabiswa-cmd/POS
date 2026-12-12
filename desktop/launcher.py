@@ -9,6 +9,7 @@ The window can only show pages from the shop server, has no address bar or conte
 menu, and opens in a normal resizable desktop window.
 """
 import argparse
+import json
 import os
 import sys
 import tempfile
@@ -37,6 +38,132 @@ def configure_webengine():
     if "--disable-gpu" not in flags:
         flags.append("--disable-gpu")
     os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = " ".join(flags)
+
+
+def connect_print_handlers(view, handler):
+    view.printRequested.connect(lambda: handler())
+    view.printRequestedByFrame.connect(lambda frame: handler(frame))
+
+
+def rasterize_receipt_pdf(pdf_data, width_px, height_px, resolution=203):
+    from PySide6.QtCore import QBuffer, QIODevice, QPoint, QSize
+    from PySide6.QtGui import QColor, QImage, QPainter
+    from PySide6.QtPdf import QPdfDocument
+
+    buffer = QBuffer()
+    buffer.setData(pdf_data)
+    if not buffer.open(QIODevice.OpenModeFlag.ReadOnly):
+        raise ValueError("Could not read the generated receipt document.")
+
+    document = QPdfDocument()
+    document.load(buffer)
+    if not document.pageCount():
+        raise ValueError("The receipt could not be rendered.")
+
+    pages = []
+    remaining_height = float(height_px)
+    target_width = round(width_px * resolution / 96)
+    for page_number in range(document.pageCount()):
+        page_size = document.pagePointSize(page_number)
+        css_page_height = page_size.height() * 96 / 72
+        crop_height = min(remaining_height, css_page_height)
+        if crop_height <= 0:
+            break
+        rendered_size = QSize(
+            round(page_size.width() * resolution / 72),
+            round(page_size.height() * resolution / 72),
+        )
+        rendered = document.render(page_number, rendered_size)
+        target_height = round(crop_height * resolution / 96)
+        if (rendered.isNull() or target_width > rendered.width()
+                or target_height > rendered.height()):
+            raise ValueError("The generated receipt exceeds its printable page.")
+        page = QImage(target_width, target_height, QImage.Format.Format_RGB32)
+        page.fill(QColor("white"))
+        painter = QPainter(page)
+        painter.drawImage(QPoint(0, 0), rendered.copy(0, 0, target_width, target_height))
+        painter.end()
+        pages.append(page)
+        remaining_height -= crop_height
+
+    if not pages or remaining_height > 1:
+        raise ValueError("The generated receipt is incomplete.")
+    return pages
+
+
+def paint_receipt_pages(pages, printer):
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QPainter
+    from PySide6.QtPrintSupport import QPrinter
+
+    if not pages or any(page.isNull() for page in pages):
+        raise ValueError("The receipt has no printable content.")
+
+    painter = QPainter()
+    if not painter.begin(printer):
+        raise RuntimeError("Windows could not start the receipt print job.")
+    try:
+        page_rect = printer.pageRect(QPrinter.Unit.DevicePixel)
+        if pages[0].width() > page_rect.width():
+            raise RuntimeError("The receipt is wider than the printer's available paper.")
+        first_page = True
+        for page in pages:
+            offset = 0
+            while offset < page.height():
+                if not first_page and not printer.newPage():
+                    raise RuntimeError("Windows could not advance to the next receipt page.")
+                first_page = False
+                height = min(page.height() - offset, round(page_rect.height()))
+                painter.drawImage(
+                    QPointF(page_rect.left(), page_rect.top()),
+                    page.copy(0, offset, page.width(), height),
+                )
+                offset += height
+    finally:
+        if not painter.end():
+            raise RuntimeError("Windows could not finish the receipt print job.")
+
+
+def send_receipt_pages_to_printer(pages, printer_name, resolution=203):
+    from PySide6.QtCore import QMarginsF, QPointF, QSizeF
+    from PySide6.QtGui import QColor, QImage, QPageLayout, QPageSize
+    from PySide6.QtPrintSupport import QPrinter, QPrinterInfo
+
+    printer_info = next(
+        (item for item in QPrinterInfo.availablePrinters() if item.printerName() == printer_name),
+        None,
+    )
+    if printer_info is None:
+        raise ValueError(f"The receipt printer '{printer_name}' is not installed on this computer.")
+    if not pages or any(page.isNull() for page in pages):
+        raise ValueError("The receipt has no printable content.")
+
+    printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+    printer.setPrinterName(printer_name)
+    printer.setResolution(resolution)
+    if printer_info.supportsCustomPageSizes():
+        width_mm = pages[0].width() * 25.4 / resolution
+        height_pixels = sum(page.height() for page in pages) + round(2 * resolution / 25.4)
+        height_mm = height_pixels * 25.4 / resolution
+        page_size = QPageSize(
+            QSizeF(width_mm, height_mm),
+            QPageSize.Unit.Millimeter,
+            "WinesPOS receipt",
+            QPageSize.SizeMatchPolicy.ExactMatch,
+        )
+        if page_size.isValid() and printer.setPageSize(page_size):
+            printer.setPageMargins(QMarginsF(0, 0, 0, 0), QPageLayout.Unit.Millimeter)
+            combined = QImage(pages[0].width(), height_pixels, QImage.Format.Format_RGB32)
+            combined.fill(QColor("white"))
+            painter = QPainter(combined)
+            y = 0
+            for page in pages:
+                painter.drawImage(QPointF(0, y), page)
+                y += page.height()
+            painter.end()
+            pages = [combined]
+
+    paint_receipt_pages(pages, printer)
 
 
 def icon_files():
@@ -115,7 +242,9 @@ def main(argv=None):
                 self._lock_shortcut = QShortcut(QKeySequence("Ctrl+Alt+L"), self)
                 self._lock_shortcut.activated.connect(self._request_lock)
             self._printer = None
-            self.view.printRequested.connect(self.print_requested)
+            self._receipt_print_pending = False
+            connect_print_handlers(self.view, self.print_requested)
+            self.view.printFinished.connect(self._print_finished)
             self.view.load(QUrl(args.server.rstrip("/") + MODES[args.mode]))
 
         def _request_lock(self):
@@ -159,6 +288,73 @@ def main(argv=None):
             self._printer.setPrinterName(name)
             self.view.print(self._printer)
 
+        def _print_finished(self, succeeded):
+            if not succeeded:
+                QMessageBox.warning(
+                    self,
+                    TITLES[args.mode],
+                    "Windows could not complete the print job. Check that the printer is ready and its queue is clear.",
+                )
+
+        def _receipt_frame_print_requested(self, frame):
+            if self._receipt_print_pending:
+                QMessageBox.information(self, TITLES[args.mode], "A receipt is already being sent to the printer.")
+                return
+            self._receipt_print_pending = True
+            script = (
+                "JSON.stringify({width:getComputedStyle(document.body).width,"
+                "height:Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)})"
+            )
+            frame.runJavaScript(script, lambda raw: self._receipt_frame_captured(frame, raw))
+
+        def _receipt_frame_captured(self, frame, raw):
+            try:
+                details = json.loads(raw)
+                width_px = float(details["width"].removesuffix("px"))
+                height_px = float(details["height"])
+            except (TypeError, ValueError, KeyError, AttributeError):
+                self._finish_receipt_print(False, "Could not read the receipt from the POS screen.")
+                return
+            if width_px <= 0 or height_px <= 0:
+                self._finish_receipt_print(False, "The receipt content or paper size is invalid.")
+                return
+            frame.printToPdf(lambda pdf_data: self._receipt_pdf_captured(pdf_data, width_px, height_px))
+
+        def _receipt_pdf_captured(self, pdf_data, width_px, height_px):
+            if not pdf_data:
+                self._finish_receipt_print(False, "The POS screen could not prepare the receipt for printing.")
+                return
+            self.view.page().runJavaScript(
+                "fetch('/api/receipt/printer/', {credentials:'same-origin', cache:'no-store'})"
+                ".then(function(r){return r.ok?r.json():Promise.reject();})"
+                ".then(function(d){return d.printer_name;}).catch(function(){return null;})",
+                lambda printer_name: self._prepare_receipt_print(pdf_data, width_px, height_px, printer_name),
+            )
+
+        def _prepare_receipt_print(self, pdf_data, width_px, height_px, printer_name):
+            if not printer_name:
+                self._finish_receipt_print(
+                    False,
+                    "No receipt printer is assigned to this till. Check Manager > Printers & scanners.",
+                )
+                return
+            try:
+                pages = rasterize_receipt_pdf(pdf_data, width_px, height_px)
+                send_receipt_pages_to_printer(pages, printer_name)
+            except (RuntimeError, ValueError) as exc:
+                self._finish_receipt_print(False, str(exc))
+                return
+            self._finish_receipt_print(True, "Receipt handed to the Windows printer queue.")
+
+        def _finish_receipt_print(self, succeeded, message):
+            self._receipt_print_pending = False
+            self.view.page().runJavaScript(
+                "window.dispatchEvent(new CustomEvent('winespos-print-result', "
+                f"{{detail:{{success:{'true' if succeeded else 'false'},message:{json.dumps(message)}}}}}));"
+            )
+            if not succeeded:
+                QMessageBox.warning(self, TITLES[args.mode], message)
+
         def _print_with_settings(self, printer_name):
             if printer_name is None:
                 QMessageBox.warning(self, TITLES[args.mode], "Could not read the receipt printer setting from the shop server.")
@@ -176,8 +372,12 @@ def main(argv=None):
             preview.paintRequested.connect(self.view.print)
             preview.exec()
 
-        def print_requested(self):
+        def print_requested(self, frame=None):
             """Keep label sheets previewable; only receipt pages use the configured silent printer."""
+            if frame is not None and not frame.isMainFrame():
+                if args.mode == "pos" and self.view.url().path() == "/pos/sell/":
+                    self._receipt_frame_print_requested(frame)
+                return
             path = self.view.url().path()
             label_preview = path.startswith("/manage/labels/print/")
             receipt_page = path == "/pos/sell/" or (
