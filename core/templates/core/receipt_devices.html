@@ -23,6 +23,7 @@
 <div class="devices-page">
   <h1>Printers &amp; scanners</h1>
   <p class="intro">Pair each Windows till once. It reports its installed printer queues securely; choose the receipt printer, printer type, scanner mode, and till below.</p>
+  <p class="device-meta">A till is shown as online when it has checked in within the last {{ device_online_minutes }} minutes.</p>
 
   {% if error %}<p class="device-error" role="alert">{{ error }}</p>{% endif %}
   {% if pairing_code %}
@@ -46,7 +47,7 @@
   <h2>Connected tills</h2>
   {% for device in devices %}
     <section class="device-panel">
-      <h2>{{ device.name }} <span class="device-meta">({% if device.active %}active{% else %}disabled{% endif %})</span></h2>
+      <h2>{{ device.name }} <span class="device-meta">({% if not device.active %}disabled{% elif device.is_online %}online{% else %}offline{% endif %})</span></h2>
       <p class="device-meta">Last connection: {% if device.last_seen %}{{ device.last_seen|date:"d M Y, H:i" }}{% else %}not connected yet{% endif %}</p>
       <form method="post">{% csrf_token %}
         <input type="hidden" name="action" value="save_device">
@@ -79,6 +80,14 @@
         <ul class="device-list">{% for printer in device.available_printers %}<li>{{ printer }}</li>{% empty %}<li>No printer queues reported yet. Check that the till’s printer driver is installed and the printer agent is running.</li>{% endfor %}</ul>
         <div class="device-actions"><button type="submit">Save device settings</button></div>
       </form>
+      {% if not device.is_online %}
+        <form method="post" onsubmit="return confirm('Remove this offline till pairing? It must be paired again before it can print through the online server.');">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="delete_device">
+          <input type="hidden" name="device_id" value="{{ device.pk }}">
+          <div class="device-actions"><button type="submit">Remove offline till</button></div>
+        </form>
+      {% endif %}
     </section>
   {% empty %}
     <section class="device-panel"><p>No tills are paired yet.</p></section>

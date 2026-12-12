@@ -18,6 +18,7 @@ from .models import ReceiptAgentDevice, ReceiptAgentPairingCode
 
 
 PAIRING_CODE_TTL = timedelta(minutes=30)
+DEVICE_ONLINE_WINDOW = timedelta(minutes=5)
 PAIRING_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 MAX_PRINTERS = 40
 
@@ -47,6 +48,11 @@ def clean_printer_names(value):
         if name not in names:
             names.append(name)
     return names
+
+
+def _device_is_online(device, *, now=None):
+    now = now or timezone.now()
+    return bool(device.active and device.last_seen and device.last_seen >= now - DEVICE_ONLINE_WINDOW)
 
 
 @login_required(login_url="/app/manager/")
@@ -123,17 +129,54 @@ def receipt_devices(request):
                             },
                         )
                         return redirect("receipt-devices")
+        elif action == "delete_device":
+            try:
+                device_id = int(request.POST.get("device_id", ""))
+            except (TypeError, ValueError):
+                raise Http404
+            with transaction.atomic():
+                device = get_object_or_404(
+                    ReceiptAgentDevice.objects.select_for_update(),
+                    pk=device_id,
+                )
+                if _device_is_online(device):
+                    error = "This till checked in recently. Refresh the page before removing it."
+                else:
+                    audit.record(
+                        "settings.receipt_device_removed",
+                        actor=request.user,
+                        object_type="receipt_agent_device",
+                        object_ref=str(device.pk),
+                        previous={
+                            "device_name": device.name,
+                            "till_id": device.till_id,
+                            "printer_type": device.printer_type,
+                            "printer_name": device.printer_name,
+                            "scanner_mode": device.scanner_mode,
+                            "active": device.active,
+                            "last_seen": device.last_seen.isoformat() if device.last_seen else None,
+                        },
+                        till_number=device.till.number if device.till_id else None,
+                    )
+                    device.delete()
+                    return redirect("receipt-devices")
         else:
             error = "Choose a valid device action."
 
+    now = timezone.now()
+    devices = list(ReceiptAgentDevice.objects.select_related("till").all())
+    for device in devices:
+        device.is_online = _device_is_online(device, now=now)
+
     response = render(request, "core/receipt_devices.html", {
-        "devices": ReceiptAgentDevice.objects.select_related("till").all(),
+        "devices": devices,
         "tills": Till.objects.order_by("number"),
         "printer_types": ReceiptAgentDevice.PRINTER_TYPES,
         "scanner_modes": ReceiptAgentDevice.SCANNER_MODES,
         "pairing_code": pairing_code,
         "pairing_expires_at": pairing_expires_at,
         "error": error,
+        "device_online_minutes": int(DEVICE_ONLINE_WINDOW.total_seconds() // 60),
     })
     response["Cache-Control"] = "no-store"
     return response
