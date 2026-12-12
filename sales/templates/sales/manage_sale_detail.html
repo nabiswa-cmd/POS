@@ -1,4 +1,4 @@
-{% extends "core/base.html" %}{% load static %}{% block title %}{{ sale.number|default:"Voided sale" }}{% endblock %}
+{% extends "core/base.html" %}{% block title %}{{ sale.number|default:"Voided sale" }}{% endblock %}
 {% block content %}<p><a href="{% url 'manage-sales' %}">&larr; All sales</a></p>
 <h1>{{ sale.number|default:"Voided sale" }}</h1>
 <p class="sub">Till {{ sale.till.number }} &middot; Cashier {{ sale.cashier.display_name }} &middot; Session authorized by {{ sale.authorized_by.display_name }}{% if customer_name %} &middot; Customer {{ customer_name }}{% endif %}{% if customer_number %} &middot; M-PESA number {{ customer_number }}{% endif %}{% if sale.status == "VOIDED" %} &middot; <b>Voided</b>: {{ sale.void_reason }}{% endif %}</p>
@@ -10,16 +10,9 @@
 {% for p in payments %}<tr><td colspan="4" class="num">{{ p.get_method_display }} received{% if p.customer_display %} · {{ p.customer_display }}{% endif %}</td><td class="num">{{ p.tendered|default:p.amount }}</td><td></td></tr>
 <tr><td colspan="4" class="num">Change</td><td class="num">{{ p.change_given }}</td><td></td></tr>{% endfor %}</table>
 <p class="muted">Receipt prints so far: original {% if sale.printed_at %}printed {{ sale.printed_at|date:"d M H:i" }}{% else %}not printed{% endif %}; reprints {{ sale.reprint_count }}.</p>
-{% if can_reprint %}<p class="actions"><button type="button" id="b-reprint">Reprint receipt (marked as a duplicate)</button> <span id="m-reprint" class="muted"></span></p>
-<script src="{% static 'sales/print.js' %}"></script>
-<script>
-document.getElementById("b-reprint").addEventListener("click", function () {
-  var out = document.getElementById("m-reprint"), m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
-  fetch("/api/sales/receipt/{{ sale.pk }}/reprint/", {method: "POST", credentials: "same-origin",
-        headers: {"X-CSRFToken": m ? decodeURIComponent(m[1]) : "", "Content-Type": "application/json"}, body: "{}"})
-    .then(function (r) { return r.json(); }).then(function (d) {
-      if (!d.ok) { out.textContent = d.error || "Could not reprint."; return; }
-      out.textContent = "Duplicate sent to the printer."; PosPrint.print(d.lines, d.paper_mm);
-    }).catch(function () { out.textContent = "Cannot reach the shop server."; });
-});
-</script>{% endif %}{% endblock %}
+{% if can_reprint %}
+<form class="actions" method="post" action="{% url 'sale-reprint' sale.pk %}">
+  {% csrf_token %}
+  <button type="submit">Reprint receipt (marked as a duplicate)</button>
+</form>
+{% endif %}{% endblock %}

@@ -52,12 +52,12 @@ class ReceiptAgentApiTests(ScreenCase):
         self.assertEqual(job.target, ReceiptPrintJob.LOCAL_AGENT)
 
     def test_sell_page_uses_the_assigned_till_scanner_mode(self):
-        ReceiptAgentDevice.objects.create(
+        device = ReceiptAgentDevice.objects.create(
             name="Till 1",
-            till=self.till1,
             token_hash=receipt_agent.token_hash(secrets.token_urlsafe(32)),
             scanner_mode=ReceiptAgentDevice.SCANNER_USB_ONLY,
         )
+        device.tills.add(self.till1)
 
         page = self.c.get("/pos/sell/")
 
@@ -127,13 +127,13 @@ class ReceiptAgentApiTests(ScreenCase):
         )
 
         device_token = secrets.token_urlsafe(32)
-        ReceiptAgentDevice.objects.create(
+        device = ReceiptAgentDevice.objects.create(
             name="Till 1",
-            till=self.till1,
             token_hash=receipt_agent.token_hash(device_token),
             available_printers=["Receipt printer"],
             printer_name="Receipt printer",
         )
+        device.tills.add(self.till1)
         device_request = lambda url: self.c.post(
             url,
             data=json.dumps({"printers": ["Receipt printer"]}),
@@ -155,13 +155,13 @@ class ReceiptAgentApiTests(ScreenCase):
         self.assertEqual(response["job"]["printer_name"], "Receipt printer")
 
         other_token = secrets.token_urlsafe(32)
-        ReceiptAgentDevice.objects.create(
+        other_device = ReceiptAgentDevice.objects.create(
             name="Till 2",
-            till=self.till2,
             token_hash=receipt_agent.token_hash(other_token),
             available_printers=["Receipt printer"],
             printer_name="Receipt printer",
         )
+        other_device.tills.add(self.till2)
         wrong_device_finish = self.c.post(
             f"/api/receipt-agent/jobs/{own_job.pk}/finish/",
             data=json.dumps({}),
@@ -196,6 +196,42 @@ class ReceiptAgentApiTests(ScreenCase):
         own_drawer_job.refresh_from_db()
         self.assertEqual(own_drawer_job.status, ReceiptPrintJob.PRINTING)
         self.assertEqual(device_request(f"/api/receipt-agent/jobs/{own_drawer_job.pk}/finish/").status_code, 200)
+
+    def test_one_agent_can_claim_and_finish_jobs_for_multiple_tills(self):
+        other_shift = CashierShift.objects.create(
+            till=self.till2,
+            cashier=self.cashier,
+            authorized_by=self.supervisor,
+            opening_float=0,
+        )
+        other_sale, _ = services.add_item(self.cashier, other_shift, code="6001111111111")
+        till1_job = self.create_job(ReceiptPrintJob.LOCAL_AGENT)
+        till2_job = self.create_job(ReceiptPrintJob.LOCAL_AGENT, sale=other_sale)
+        device_token = secrets.token_urlsafe(32)
+        device = ReceiptAgentDevice.objects.create(
+            name="Shared printer host",
+            token_hash=receipt_agent.token_hash(device_token),
+            available_printers=["Receipt printer"],
+            printer_name="Receipt printer",
+        )
+        device.tills.add(self.till1, self.till2)
+
+        def device_post(url):
+            return self.c.post(
+                url,
+                data=json.dumps({"printers": ["Receipt printer"]}),
+                content_type="application/json",
+                secure=True,
+                HTTP_AUTHORIZATION=f"Bearer {device_token}",
+            )
+
+        first = device_post("/api/receipt-agent/claim/").json()["job"]
+        self.assertEqual(first["id"], till1_job.pk)
+        self.assertEqual(device_post(f"/api/receipt-agent/jobs/{first['id']}/finish/").status_code, 200)
+
+        second = device_post("/api/receipt-agent/claim/").json()["job"]
+        self.assertEqual(second["id"], till2_job.pk)
+        self.assertEqual(device_post(f"/api/receipt-agent/jobs/{second['id']}/finish/").status_code, 200)
 
 
 class ReceiptAgentConfigTests(TestCase):

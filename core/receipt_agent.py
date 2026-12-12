@@ -1,7 +1,13 @@
 import hashlib
 import hmac
+from datetime import timedelta
+
+from django.utils import timezone
 
 from .models import ReceiptAgentDevice, ReceiptSettings
+
+
+DEVICE_ONLINE_WINDOW = timedelta(minutes=5)
 
 
 def token_hash(token):
@@ -10,6 +16,11 @@ def token_hash(token):
 
 def pairing_code_hash(code):
     return hashlib.sha256(code.strip().upper().encode("utf-8")).hexdigest()
+
+
+def device_is_online(device, *, now=None):
+    now = now or timezone.now()
+    return bool(device.active and device.last_seen and device.last_seen >= now - DEVICE_ONLINE_WINDOW)
 
 
 def device_for_token(token):
@@ -52,11 +63,15 @@ def enabled():
     )
 
 
-def enabled_for_till(till_id):
-    if ReceiptSettings.objects.filter(pk=1).values_list("printer_agent_token_hash", flat=True).first():
-        return True
+def device_enabled_for_till(till_id):
     return ReceiptAgentDevice.objects.filter(
-        till_id=till_id,
+        tills__id=till_id,
         active=True,
         printer_type=ReceiptAgentDevice.PRINTER_RECEIPT,
     ).exclude(printer_name="").exists()
+
+
+def enabled_for_till(till_id):
+    if ReceiptSettings.objects.filter(pk=1).values_list("printer_agent_token_hash", flat=True).first():
+        return True
+    return device_enabled_for_till(till_id)

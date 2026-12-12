@@ -10,7 +10,7 @@ from core.models import ReceiptSettings
 from .models import ReceiptPrintJob
 
 
-def claim_receipt_print_job(*, target=ReceiptPrintJob.SERVER, till_id=None):
+def claim_receipt_print_job(*, target=ReceiptPrintJob.SERVER, till_id=None, till_ids=None):
     with transaction.atomic():
         ReceiptPrintJob.objects.filter(
             status=ReceiptPrintJob.PRINTING, updated_at__lt=timezone.now() - timedelta(minutes=5)
@@ -18,7 +18,9 @@ def claim_receipt_print_job(*, target=ReceiptPrintJob.SERVER, till_id=None):
         jobs = ReceiptPrintJob.objects.select_for_update(of=("self",)).filter(
             status=ReceiptPrintJob.QUEUED, target=target,
         )
-        if till_id is not None:
+        if till_ids is not None:
+            jobs = jobs.filter(Q(sale__till_id__in=till_ids) | Q(till_id__in=till_ids))
+        elif till_id is not None:
             jobs = jobs.filter(Q(sale__till_id=till_id) | Q(till_id=till_id))
         job = jobs.order_by("created_at", "id").first()
         if job is None:
@@ -105,14 +107,16 @@ def print_job(kind, payload, printer_name):
         raise ValueError(f"Unsupported printer job kind: {kind}")
 
 
-def finish_receipt_print_job(job_id, *, error="", target=None, till_id=None):
+def finish_receipt_print_job(job_id, *, error="", target=None, till_id=None, till_ids=None):
     from django.utils import timezone
 
     status = ReceiptPrintJob.FAILED if error else ReceiptPrintJob.PRINTED
     query = ReceiptPrintJob.objects.filter(pk=job_id, status=ReceiptPrintJob.PRINTING)
     if target is not None:
         query = query.filter(target=target)
-    if till_id is not None:
+    if till_ids is not None:
+        query = query.filter(Q(sale__till_id__in=till_ids) | Q(till_id__in=till_ids))
+    elif till_id is not None:
         query = query.filter(Q(sale__till_id=till_id) | Q(till_id=till_id))
     return query.update(status=status, error=error[:1000], printed_at=None if error else timezone.now())
 
@@ -128,3 +132,9 @@ def receipt_agent_enabled(till_id=None):
     if till_id is not None:
         return receipt_agent.enabled_for_till(till_id)
     return receipt_agent.enabled()
+
+
+def receipt_agent_device_enabled_for_till(till_id):
+    from core import receipt_agent
+
+    return receipt_agent.device_enabled_for_till(till_id)

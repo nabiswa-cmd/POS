@@ -669,12 +669,16 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
       ready: "Printer ready",
       offline: "Printer OFF - reconnect",
       attention: "Printer not ready - check connection",
+      shared_online: "Shared printer host online",
+      shared_offline: "Shared printer host offline - receipts will wait",
       unconfigured: "Printer not configured",
       unknown: "Printer status unknown"
     };
     status.textContent = labels[state] || labels.unknown;
-    status.className = "pill" + (state === "ready" ? "" : " bad");
-    status.title = "Based on the state reported by Windows and the printer driver; some USB printers may not report disconnection until a print is attempted.";
+    status.className = "pill" + (state === "ready" || state === "shared_online" ? "" : " bad");
+    status.title = state === "shared_online" || state === "shared_offline"
+      ? "Shows whether the shared printer host checked in recently; it does not confirm the printer has paper or can physically print."
+      : "Based on the state reported by Windows and the printer driver; some USB printers may not report disconnection until a print is attempted.";
     status.hidden = false;
   });
   window.addEventListener("winespos-print-result", function (event) {

@@ -26,7 +26,7 @@ def sell_page(request):
         return redirect("/app/pos/")
     shop = ShopSettings.load()
     keymap = shortcuts.effective(shop.pos_shortcuts)    # a bad setting falls back to the defaults
-    scanner_mode = (ReceiptAgentDevice.objects.filter(till=shift.till, active=True)
+    scanner_mode = (ReceiptAgentDevice.objects.filter(tills=shift.till, active=True)
                     .values_list("scanner_mode", flat=True).first()
                     or ReceiptAgentDevice.SCANNER_USB_CAMERA)
     return render(request, "sales/sell.html", {

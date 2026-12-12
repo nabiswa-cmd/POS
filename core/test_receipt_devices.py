@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from accounts.tests import BaseCase
+from tills.models import Till
 
 from . import receipt_agent
 from .models import AuditLog, ReceiptAgentDevice, ReceiptAgentPairingCode
@@ -91,7 +92,7 @@ class ReceiptAgentDeviceManagementTests(BaseCase):
 
         self.assertContains(response, "(offline)")
         self.assertContains(response, "(online)")
-        self.assertEqual(response.content.decode().count("Remove offline till"), 1)
+        self.assertEqual(response.content.decode().count("Remove offline printer host"), 1)
 
     def test_manager_can_remove_offline_device_and_removal_is_audited(self):
         device = self.make_device(last_seen=timezone.now() - timedelta(hours=1))
@@ -118,6 +119,40 @@ class ReceiptAgentDeviceManagementTests(BaseCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "This till checked in recently.")
         self.assertTrue(ReceiptAgentDevice.objects.filter(pk=device.pk).exists())
+
+    def test_one_printer_device_can_serve_multiple_tills_but_till_assignment_is_unique(self):
+        till1, till2 = list(Till.objects.order_by("number")[:2])
+        device = self.make_device(last_seen=timezone.now())
+        device.available_printers = ["Receipt printer"]
+        device.save(update_fields=["available_printers"])
+
+        response = self.client.post("/manage/devices/", {
+            "action": "save_device",
+            "device_id": device.pk,
+            "printer_type": ReceiptAgentDevice.PRINTER_RECEIPT,
+            "printer_name": "Receipt printer",
+            "scanner_mode": ReceiptAgentDevice.SCANNER_NONE,
+            "tills": [str(till1.pk), str(till2.pk)],
+        })
+
+        self.assertRedirects(response, "/manage/devices/")
+        self.assertSetEqual(set(device.tills.values_list("pk", flat=True)), {till1.pk, till2.pk})
+
+        other_device = self.make_device(last_seen=timezone.now())
+        other_device.available_printers = ["Receipt printer"]
+        other_device.save(update_fields=["available_printers"])
+        conflict = self.client.post("/manage/devices/", {
+            "action": "save_device",
+            "device_id": other_device.pk,
+            "printer_type": ReceiptAgentDevice.PRINTER_RECEIPT,
+            "printer_name": "Receipt printer",
+            "scanner_mode": ReceiptAgentDevice.SCANNER_NONE,
+            "tills": [str(till1.pk)],
+        })
+
+        self.assertEqual(conflict.status_code, 200)
+        self.assertContains(conflict, "Each till can be assigned to only one printer agent.")
+        self.assertFalse(other_device.tills.exists())
 
     def test_non_manager_cannot_remove_offline_device(self):
         device = self.make_device(last_seen=timezone.now() - timedelta(hours=1))

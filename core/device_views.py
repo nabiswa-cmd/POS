@@ -14,11 +14,10 @@ from django.views.decorators.http import require_http_methods, require_POST
 from tills.models import Till
 
 from . import audit, receipt_agent
-from .models import ReceiptAgentDevice, ReceiptAgentPairingCode
+from .models import ReceiptAgentDevice, ReceiptAgentDeviceTill, ReceiptAgentPairingCode
 
 
 PAIRING_CODE_TTL = timedelta(minutes=30)
-DEVICE_ONLINE_WINDOW = timedelta(minutes=5)
 PAIRING_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 MAX_PRINTERS = 40
 
@@ -48,11 +47,6 @@ def clean_printer_names(value):
         if name not in names:
             names.append(name)
     return names
-
-
-def _device_is_online(device, *, now=None):
-    now = now or timezone.now()
-    return bool(device.active and device.last_seen and device.last_seen >= now - DEVICE_ONLINE_WINDOW)
 
 
 @login_required(login_url="/app/manager/")
@@ -86,7 +80,14 @@ def receipt_devices(request):
             printer_type = request.POST.get("printer_type", "")
             printer_name = request.POST.get("printer_name", "").strip()
             scanner_mode = request.POST.get("scanner_mode", "")
-            till_id = request.POST.get("till", "").strip()
+            try:
+                selected_till_ids = {
+                    int(value) for value in request.POST.getlist("tills") if value.strip()
+                }
+            except ValueError:
+                selected_till_ids = set()
+                error = "Choose valid tills."
+            selected_tills = list(Till.objects.filter(pk__in=selected_till_ids).order_by("number"))
             if printer_type not in dict(ReceiptAgentDevice.PRINTER_TYPES):
                 error = "Choose a valid printer type."
             elif scanner_mode not in dict(ReceiptAgentDevice.SCANNER_MODES):
@@ -95,40 +96,41 @@ def receipt_devices(request):
                 error = "Choose a printer reported by this till, then refresh the page if its printers changed."
             elif printer_type == ReceiptAgentDevice.PRINTER_RECEIPT and not printer_name:
                 error = "Choose a receipt printer before enabling receipt-agent printing."
-            else:
-                selected_till = None
-                if till_id:
-                    try:
-                        selected_till = Till.objects.get(pk=int(till_id))
-                    except (TypeError, ValueError, Till.DoesNotExist):
-                        error = "Choose a valid till."
-                if not error:
-                    device.till = selected_till
-                    device.printer_type = printer_type
-                    device.printer_name = printer_name
-                    device.scanner_mode = scanner_mode
-                    try:
-                        with transaction.atomic():
+            elif len(selected_tills) != len(selected_till_ids):
+                error = "Choose valid tills."
+            if not error:
+                try:
+                    with transaction.atomic():
+                        conflict = ReceiptAgentDeviceTill.objects.filter(
+                            till_id__in=selected_till_ids,
+                        ).exclude(device_id=device.pk).exists()
+                        if conflict:
+                            error = "Each till can be assigned to only one printer agent."
+                        else:
+                            device.tills.set(selected_tills)
+                            device.printer_type = printer_type
+                            device.printer_name = printer_name
+                            device.scanner_mode = scanner_mode
                             device.save(update_fields=[
-                                "till", "printer_type", "printer_name", "scanner_mode", "updated_at",
+                                "printer_type", "printer_name", "scanner_mode", "updated_at",
                             ])
-                    except IntegrityError:
-                        error = "That till is already assigned to another connected device."
-                    else:
-                        audit.record(
-                            "settings.receipt_device_changed",
-                            actor=request.user,
-                            object_type="receipt_agent_device",
-                            object_ref=str(device.pk),
-                            new={
-                                "device_name": device.name,
-                                "till": selected_till.number if selected_till else None,
-                                "printer_type": printer_type,
-                                "printer_name": printer_name,
-                                "scanner_mode": scanner_mode,
-                            },
-                        )
-                        return redirect("receipt-devices")
+                            audit.record(
+                                "settings.receipt_device_changed",
+                                actor=request.user,
+                                object_type="receipt_agent_device",
+                                object_ref=str(device.pk),
+                                new={
+                                    "device_name": device.name,
+                                    "tills": [till.number for till in selected_tills],
+                                    "printer_type": printer_type,
+                                    "printer_name": printer_name,
+                                    "scanner_mode": scanner_mode,
+                                },
+                            )
+                except IntegrityError:
+                    error = "Each till can be assigned to only one printer agent."
+                if not error:
+                    return redirect("receipt-devices")
         elif action == "delete_device":
             try:
                 device_id = int(request.POST.get("device_id", ""))
@@ -139,7 +141,7 @@ def receipt_devices(request):
                     ReceiptAgentDevice.objects.select_for_update(),
                     pk=device_id,
                 )
-                if _device_is_online(device):
+                if receipt_agent.device_is_online(device):
                     error = "This till checked in recently. Refresh the page before removing it."
                 else:
                     audit.record(
@@ -149,14 +151,13 @@ def receipt_devices(request):
                         object_ref=str(device.pk),
                         previous={
                             "device_name": device.name,
-                            "till_id": device.till_id,
+                            "tills": list(device.tills.values_list("number", flat=True)),
                             "printer_type": device.printer_type,
                             "printer_name": device.printer_name,
                             "scanner_mode": device.scanner_mode,
                             "active": device.active,
                             "last_seen": device.last_seen.isoformat() if device.last_seen else None,
                         },
-                        till_number=device.till.number if device.till_id else None,
                     )
                     device.delete()
                     return redirect("receipt-devices")
@@ -164,9 +165,10 @@ def receipt_devices(request):
             error = "Choose a valid device action."
 
     now = timezone.now()
-    devices = list(ReceiptAgentDevice.objects.select_related("till").all())
+    devices = list(ReceiptAgentDevice.objects.prefetch_related("tills").all())
     for device in devices:
-        device.is_online = _device_is_online(device, now=now)
+        device.is_online = receipt_agent.device_is_online(device, now=now)
+        device.assigned_till_ids = {till.pk for till in device.tills.all()}
 
     response = render(request, "core/receipt_devices.html", {
         "devices": devices,
@@ -176,7 +178,7 @@ def receipt_devices(request):
         "pairing_code": pairing_code,
         "pairing_expires_at": pairing_expires_at,
         "error": error,
-        "device_online_minutes": int(DEVICE_ONLINE_WINDOW.total_seconds() // 60),
+        "device_online_minutes": int(receipt_agent.DEVICE_ONLINE_WINDOW.total_seconds() // 60),
     })
     response["Cache-Control"] = "no-store"
     return response

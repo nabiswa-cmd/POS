@@ -274,14 +274,7 @@ class ReceiptAsTheScreenUsesItTests(ScreenCase):
         self.assertNotIn("print_job_id", response)
         self.assertFalse(ReceiptPrintJob.objects.exists())
 
-    def test_desktop_shell_prints_locally_while_website_receipts_use_the_agent_queue(self):
-        ReceiptAgentDevice.objects.create(
-            name="Till 1 printer",
-            till=self.till1,
-            token_hash="a" * 64,
-            printer_name="Receipt printer",
-        )
-
+    def test_assigned_desktop_tills_use_the_shared_agent_and_unassigned_tills_print_locally(self):
         direct_sale = self.sell()
         direct_response = self.c.get(
             f"/api/sales/receipt/{direct_sale['sale_id']}/",
@@ -290,11 +283,34 @@ class ReceiptAsTheScreenUsesItTests(ScreenCase):
         self.assertTrue(direct_response["desktop_print"])
         self.assertNotIn("print_job_id", direct_response)
         self.assertFalse(ReceiptPrintJob.objects.filter(sale_id=direct_sale["sale_id"]).exists())
+
+        device = ReceiptAgentDevice.objects.create(
+            name="Shared printer host",
+            token_hash="a" * 64,
+            printer_name="Receipt printer",
+        )
+        device.tills.add(self.till1, self.till2)
+        assigned_sale = self.sell()
+        assigned_response = self.c.get(
+            f"/api/sales/receipt/{assigned_sale['sale_id']}/",
+            HTTP_X_WINESPOS_CLIENT="desktop",
+        ).json()
+        self.assertFalse(assigned_response["desktop_print"])
+        assigned_job = ReceiptPrintJob.objects.get(pk=assigned_response["print_job_id"])
+        self.assertEqual(assigned_job.target, ReceiptPrintJob.LOCAL_AGENT)
+
         printer_response = self.c.get(
             "/api/receipt/printer/",
             HTTP_X_WINESPOS_CLIENT="desktop",
         ).json()
         self.assertEqual(printer_response["printer_name"], "Receipt printer")
+        self.assertTrue(printer_response["shared_agent"])
+        till2_printer_response = self.other_client(self.cashier, till=2).get(
+            "/api/receipt/printer/",
+            HTTP_X_WINESPOS_CLIENT="desktop",
+        ).json()
+        self.assertEqual(till2_printer_response["printer_name"], "Receipt printer")
+        self.assertTrue(till2_printer_response["shared_agent"])
 
         website_sale = self.sell()
         website_response = self.c.get(f"/api/sales/receipt/{website_sale['sale_id']}/").json()

@@ -133,18 +133,25 @@ def printer_settings(request):
 @login_required_json
 def receipt_printer(request):
     configured = ReceiptSettings.load().printer_name.strip()
+    shared_agent = False
+    agent_online = False
     if request.headers.get("X-WinesPOS-Client") == "desktop":
         till_number = request.session.get("pos_till")
         if till_number:
-            local_printer = (ReceiptAgentDevice.objects.filter(
-                till__number=till_number,
+            local_device = (ReceiptAgentDevice.objects.filter(
+                tills__number=till_number,
                 active=True,
                 printer_type=ReceiptAgentDevice.PRINTER_RECEIPT,
-            ).exclude(printer_name="").values_list("printer_name", flat=True).first() or "")
-            configured = local_printer or configured
+            ).exclude(printer_name="").first())
+            if local_device:
+                configured = local_device.printer_name
+                shared_agent = True
+                agent_online = receipt_agent.device_is_online(local_device)
     response = JsonResponse({
         "ok": True,
         "printer_name": configured or os.environ.get("WINESPOS_RECEIPT_PRINTER", "").strip(),
+        "shared_agent": shared_agent,
+        "agent_online": agent_online,
     })
     response["Cache-Control"] = "no-store"
     return response
@@ -179,13 +186,16 @@ def receipt_agent_claim(request):
         device.available_printers = printers
         device.last_seen = timezone.now()
         device.save(update_fields=["available_printers", "last_seen", "updated_at"])
-        if (not device.till_id or device.printer_type != ReceiptAgentDevice.PRINTER_RECEIPT
+        device_till_ids = list(device.tills.values_list("pk", flat=True)) if device else None
+        if (not device_till_ids or device.printer_type != ReceiptAgentDevice.PRINTER_RECEIPT
                 or not device.printer_name or device.printer_name not in printers):
             return JsonResponse({"ok": True, "job": None})
+    else:
+        device_till_ids = None
 
     job_id = printing.claim_receipt_print_job(
         target=ReceiptPrintJob.LOCAL_AGENT,
-        till_id=device.till_id if device else None,
+        till_ids=device_till_ids,
     )
     if job_id is None:
         return JsonResponse({"ok": True, "job": None})
@@ -202,8 +212,9 @@ def receipt_agent_finish(request, job_id):
     device = _receipt_agent_authorized(request)
     if isinstance(device, JsonResponse):
         return device
-    if device and not device.till_id:
-        return JsonResponse({"ok": False, "error": "Assign this printer agent to a till before finishing jobs."}, status=409)
+    device_till_ids = list(device.tills.values_list("pk", flat=True)) if device else None
+    if device and not device_till_ids:
+        return JsonResponse({"ok": False, "error": "Assign this printer agent to at least one till before finishing jobs."}, status=409)
     try:
         data = json.loads(request.body.decode("utf-8") or "{}")
     except (ValueError, UnicodeDecodeError):
@@ -217,7 +228,7 @@ def receipt_agent_finish(request, job_id):
         job_id,
         error=data.get("error", ""),
         target=ReceiptPrintJob.LOCAL_AGENT,
-        till_id=device.till_id if device else None,
+        till_ids=device_till_ids,
     )
     if not updated:
         return JsonResponse({"ok": False, "error": "This print job is no longer in progress."}, status=409)

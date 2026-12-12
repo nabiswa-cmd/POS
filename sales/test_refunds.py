@@ -340,12 +340,12 @@ class RefundEndpointTests(SalesCase):
         self.assertEqual((ok["ok"], ok["refund"]["status"], ok["refund"]["can"]["pay_cash"]), (True, "APPROVED", True))
         paid = self.post(f"/api/sales/refund/{rid}/pay-cash/").json()
         self.assertEqual(paid["refund"]["status"], "PAID")
-        ReceiptAgentDevice.objects.create(
+        device = ReceiptAgentDevice.objects.create(
             name="Till 1 printer",
-            till=self.till1,
             token_hash="b" * 64,
             printer_name="Receipt printer",
         )
+        device.tills.add(self.till1)
         slip = self.post(f"/api/sales/refund/{rid}/receipt/").json()
         self.assertTrue(slip["ok"] and any("REFUND SLIP" in ln for ln in slip["lines"]))
         job = ReceiptPrintJob.objects.get(pk=slip["print_job_id"])

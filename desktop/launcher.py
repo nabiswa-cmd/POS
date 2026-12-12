@@ -420,22 +420,34 @@ def main(argv=None):
             self.view.page().runJavaScript(
                 "fetch('/api/receipt/printer/', {credentials:'same-origin', cache:'no-store'})"
                 ".then(function(r){return r.ok?r.json():Promise.reject();})"
-                ".then(function(d){return d.printer_name || '';}).catch(function(){return null;})",
-                self._printer_name_for_status,
+                ".then(function(d){return JSON.stringify(d);}).catch(function(){return null;})",
+                self._printer_status_for_config,
             )
 
-        def _printer_name_for_status(self, printer_name):
+        def _printer_status_for_config(self, raw_config):
+            try:
+                config = json.loads(raw_config)
+            except (TypeError, ValueError):
+                config = {}
+            if not isinstance(config, dict):
+                config = {}
+            if isinstance(config, dict) and config.get("shared_agent"):
+                state = "shared_online" if config.get("agent_online") else "shared_offline"
+                self._publish_printer_status(state)
+                return
+            printer_name = config.get("printer_name", "") if isinstance(config, dict) else ""
             if isinstance(printer_name, str) and printer_name.strip():
                 self._local_printer_name = printer_name.strip()
             self._publish_printer_status()
 
-        def _publish_printer_status(self):
-            from desktop.printers import local_printer_status
+        def _publish_printer_status(self, state=None):
+            if state is None:
+                from desktop.printers import local_printer_status
 
-            status = local_printer_status(self._local_printer_name)
+                state = local_printer_status(self._local_printer_name)
             self.view.page().runJavaScript(
                 "window.dispatchEvent(new CustomEvent('winespos-printer-status', "
-                f"{{detail:{{state:{json.dumps(status)}}}}}));"
+                f"{{detail:{{state:{json.dumps(state)}}}}}));"
             )
 
         def _finish_receipt_print(self, request_id, succeeded, message):
@@ -476,13 +488,13 @@ def main(argv=None):
                 return
             path = self.view.url().path()
             label_preview = path.startswith("/manage/labels/print/")
-            receipt_page = path == "/pos/sell/" or (
-                path.startswith("/manage/sales/") and path.endswith("/reprint/"))
+            receipt_page = path == "/pos/sell/"
             if receipt_page:
                 self.view.page().runJavaScript(
                     "fetch('/api/receipt/printer/', {credentials:'same-origin', cache:'no-store'})"
                     ".then(function(r){return r.ok?r.json():Promise.reject();})"
-                    ".then(function(d){return d.printer_name;}).catch(function(){return null;})",
+                    ".then(function(d){return d.shared_agent ? '' : d.printer_name;})"
+                    ".catch(function(){return null;})",
                     self._print_with_settings)
                 return
 

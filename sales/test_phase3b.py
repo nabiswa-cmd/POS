@@ -418,9 +418,13 @@ class ManagerScreenTests(SalesCase):
         page = self.client.get("/manage/tills/")
         self.assertEqual(page.status_code, 200)
         self.assertIn(sale.number.encode(), page.content)
+        detail = self.client.get(f"/manage/sales/{sale.pk}/")
+        self.assertContains(detail, f'action="/manage/sales/{sale.pk}/reprint/"')
+        self.assertContains(detail, 'method="post"')
         res = self.client.post(f"/manage/sales/{sale.pk}/reprint/")
         self.assertEqual(res.status_code, 200)
         self.assertIn(b"DUPLICATE RECEIPT", res.content)
+        self.assertContains(res, "Back to sale details")
         sale.refresh_from_db()
         self.assertEqual(sale.reprint_count, 1)
 

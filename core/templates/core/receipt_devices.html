@@ -10,6 +10,9 @@
 .device-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .device-grid label{display:block;font-size:12px;font-weight:700;color:var(--k8-muted)}
 .device-grid select{display:block;width:100%;min-width:0;min-height:42px;margin-top:5px;padding:8px 10px;border:1px solid var(--k8-border);border-radius:9px;background:var(--k8-background);color:var(--k8-text);font:inherit}
+.device-till-assignments{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:14px}
+.device-till-assignments label{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600}
+.device-till-assignments input{accent-color:#a51e1f}
 .device-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .device-actions button{min-height:40px;padding:0 16px;border:1px solid #a51e1f;border-radius:9px;background:#a51e1f;color:#fff;font:700 13px var(--k8-sans);cursor:pointer}
 .pair-code{display:inline-block;margin:4px 0;padding:10px 14px;border:1px dashed var(--k8-border);border-radius:9px;background:var(--k8-background);font:700 24px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.18em}
@@ -22,7 +25,7 @@
 
 <div class="devices-page">
   <h1>Printers &amp; scanners</h1>
-  <p class="intro">Pair each Windows till once. It reports its installed printer queues securely; choose the receipt printer, printer type, scanner mode, and till below.</p>
+  <p class="intro">Pair each Windows printer-host once. It reports its installed printer queues securely; choose the printer, scanner mode, and one or more tills below. A shared printer agent can serve multiple tills, while each till can be assigned to only one agent.</p>
   <p class="device-meta">A till is shown as online when it has checked in within the last {{ device_online_minutes }} minutes.</p>
 
   {% if error %}<p class="device-error" role="alert">{{ error }}</p>{% endif %}
@@ -36,7 +39,7 @@
   {% endif %}
 
   <section class="device-panel">
-    <h2>Connect a till</h2>
+    <h2>Connect a printer host</h2>
     <p>Generate a temporary pairing code, then enter it with the online server address in the till installer. The installer stores the permanent agent token in the protected Windows configuration folder; it is not shown again.</p>
     <form method="post">{% csrf_token %}
       <input type="hidden" name="action" value="generate_pairing_code">
@@ -53,12 +56,6 @@
         <input type="hidden" name="action" value="save_device">
         <input type="hidden" name="device_id" value="{{ device.pk }}">
         <div class="device-grid">
-          <label for="till-{{ device.pk }}">Till
-            <select id="till-{{ device.pk }}" name="till">
-              <option value="">Not assigned</option>
-              {% for till in tills %}<option value="{{ till.pk }}"{% if device.till_id == till.pk %} selected{% endif %}>{{ till.name }}</option>{% endfor %}
-            </select>
-          </label>
           <label for="printer-type-{{ device.pk }}">Printer type
             <select id="printer-type-{{ device.pk }}" name="printer_type">
               {% for value,label in printer_types %}<option value="{{ value }}"{% if device.printer_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -76,16 +73,27 @@
             </select>
           </label>
         </div>
+        <div class="device-till-assignments">
+          <strong>Assigned tills:</strong>
+          {% for till in tills %}
+            <label for="device-{{ device.pk }}-till-{{ till.pk }}">
+              <input id="device-{{ device.pk }}-till-{{ till.pk }}" type="checkbox" name="tills" value="{{ till.pk }}"{% if till.pk in device.assigned_till_ids %} checked{% endif %}>
+              {{ till.name }}
+            </label>
+          {% empty %}
+            <span class="device-meta">No tills are configured.</span>
+          {% endfor %}
+        </div>
         <p class="device-meta">Installed printer queues:</p>
         <ul class="device-list">{% for printer in device.available_printers %}<li>{{ printer }}</li>{% empty %}<li>No printer queues reported yet. Check that the till’s printer driver is installed and the printer agent is running.</li>{% endfor %}</ul>
         <div class="device-actions"><button type="submit">Save device settings</button></div>
       </form>
       {% if not device.is_online %}
-        <form method="post" onsubmit="return confirm('Remove this offline till pairing? It must be paired again before it can print through the online server.');">
+        <form method="post" onsubmit="return confirm('Remove this offline printer-host pairing? It must be paired again before it can print through the online server.');">
           {% csrf_token %}
           <input type="hidden" name="action" value="delete_device">
           <input type="hidden" name="device_id" value="{{ device.pk }}">
-          <div class="device-actions"><button type="submit">Remove offline till</button></div>
+          <div class="device-actions"><button type="submit">Remove offline printer host</button></div>
         </form>
       {% endif %}
     </section>

@@ -6,6 +6,7 @@ from django.conf import settings
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET
 
@@ -226,7 +227,8 @@ def checkout_cash(request, data, shift):
 
 
 def _queue_receipt_if_needed(request, sale, requested_by, payload, duplicate):
-    if request.headers.get("X-WinesPOS-Client") == "desktop":
+    desktop = request.headers.get("X-WinesPOS-Client") == "desktop"
+    if desktop and not printing.receipt_agent_device_enabled_for_till(sale.till_id):
         return {}
     target = ReceiptPrintJob.LOCAL_AGENT if printing.receipt_agent_enabled(sale.till_id) else ReceiptPrintJob.SERVER
     if target != ReceiptPrintJob.LOCAL_AGENT and not printing.configured_printer():
@@ -253,9 +255,11 @@ def _receipt_response(request, sale, duplicate, requested_by):
         "qr_svg": qr_svg,
         "desktop_print": request.headers.get("X-WinesPOS-Client") == "desktop",
     }
-    response.update(_queue_receipt_if_needed(
+    queued = _queue_receipt_if_needed(
         request, sale, requested_by, {"lines": lines, "paper_mm": data["paper_mm"], "qr_svg": qr_svg}, duplicate,
-    ))
+    )
+    response["desktop_print"] = response["desktop_print"] and "print_job_id" not in queued
+    response.update(queued)
     result = JsonResponse(response)
     result["Cache-Control"] = "no-store"
     return result
@@ -360,7 +364,7 @@ def pos_config(request, shift):
     except shortcuts.ShortcutError:
         keys = dict(shortcuts.DEFAULTS)         # a bad saved setting must never lock the till
     user = request.user
-    scanner_mode = (ReceiptAgentDevice.objects.filter(till=shift.till, active=True)
+    scanner_mode = (ReceiptAgentDevice.objects.filter(tills=shift.till, active=True)
                     .values_list("scanner_mode", flat=True).first()
                     or ReceiptAgentDevice.SCANNER_USB_CAMERA)
     return JsonResponse({
@@ -396,7 +400,7 @@ def pos_page(request):
     if not till_number or not CashierShift.objects.filter(
             till__number=till_number, cashier=request.user, closed_at__isnull=True).exists():
         return redirect("/app/pos/")
-    scanner_mode = (ReceiptAgentDevice.objects.filter(till__number=till_number, active=True)
+    scanner_mode = (ReceiptAgentDevice.objects.filter(tills__number=till_number, active=True)
                     .values_list("scanner_mode", flat=True).first()
                     or ReceiptAgentDevice.SCANNER_USB_CAMERA)
     return render(request, "sales/pos.html", {"shop_name": ShopSettings.load().shop_name,
@@ -422,7 +426,8 @@ def reprint_page(request, sale_id):
         mm = 58 if data["paper_mm"] == 58 else 80
         return render(request, "sales/receipt_print.html", {
             "number": data["number"], "text": "\n".join(lines), "mm": mm, "inner": mm - 4,
-            "font": 11 if mm == 58 else 10, "qr": barcodes.qr_svg(qr) if qr else ""})
+            "font": 11 if mm == 58 else 10, "qr": barcodes.qr_svg(qr) if qr else "",
+            "return_url": reverse("manage-sale-detail", kwargs={"pk": sale.pk})})
 
     return inner(request)
 

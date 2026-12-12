@@ -144,9 +144,11 @@ class ReceiptAgentDevice(models.Model):
     ]
 
     name = models.CharField(max_length=120)
-    till = models.OneToOneField(
-        "tills.Till", null=True, blank=True, on_delete=models.SET_NULL,
-        related_name="receipt_agent_device",
+    tills = models.ManyToManyField(
+        "tills.Till",
+        through="ReceiptAgentDeviceTill",
+        related_name="receipt_agent_devices",
+        blank=True,
     )
     token_hash = models.CharField(max_length=64, unique=True, editable=False)
     available_printers = models.JSONField(default=list, blank=True)
@@ -165,6 +167,19 @@ class ReceiptAgentDevice(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class ReceiptAgentDeviceTill(models.Model):
+    device = models.ForeignKey(
+        ReceiptAgentDevice,
+        on_delete=models.CASCADE,
+        related_name="till_assignments",
+    )
+    till = models.OneToOneField(
+        "tills.Till",
+        on_delete=models.CASCADE,
+        related_name="receipt_agent_assignment",
+    )
 
 
 class IntegrationConfiguration(SingletonModel):
