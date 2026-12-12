@@ -446,11 +446,37 @@ browsers allow the camera only on HTTPS pages, which the VPS has. *(Installing o
 
 If you prefer a desktop program with its own window and a locked-down cashier screen:
 
-1. Run the installer **as administrator**, choose **Till PC**.
+1. Run the installer **as administrator**, choose **Till PC**. To launch the most recently modified `WinesPOS-Setup-*.exe` in Downloads with an administrator prompt, use:
+
+   ```powershell
+   $downloads = Join-Path $env:USERPROFILE 'Downloads'
+   $installer = Get-ChildItem -LiteralPath $downloads -Filter 'WinesPOS-Setup-*.exe' -File |
+       Sort-Object LastWriteTime -Descending |
+       Select-Object -First 1
+   if (-not $installer) { throw "No WinesPOS installer was found in $downloads" }
+   Write-Host "Launching $($installer.Name)"
+   Start-Process -FilePath $installer.FullName -Verb RunAs -Wait
+   ```
+
+   Windows will show UAC. Choose **Yes**, or enter an administrator account's credentials. PowerShell cannot safely approve UAC silently; if this account is not an administrator, ask the PC owner/IT administrator to approve it.
 2. Type the server address: `https://pos.yourdomain.com`.
 3. It adds a single desktop shortcut, **POS (Cashier)**. There is no database on this PC.
 
 Windows asks for administrator approval during installation so setup can configure the app's files and scheduled tasks. The POS itself runs as the signed-in user; it only needs read access to the non-secret server address, not administrator access to all files. If Windows reports access denied for `winespos-client.env`, rerun the current installer as administrator to repair its permissions.
+
+If setup reports **"this PC could not be set up"**, inspect the installer log in an elevated PowerShell window:
+
+```powershell
+$log = 'C:\ProgramData\WinesPOS\logs\install.log'
+if (Test-Path -LiteralPath $log) {
+    Select-String -LiteralPath $log -Pattern 'Installation failed:|Access is denied|permission|Could not|failed|Exception' -Context 1,2 |
+        Select-Object -Last 20
+} else {
+    Write-Host 'No install.log exists; setup may have stopped before its setup script started.'
+}
+```
+
+Do not disable UAC, grant `Everyone` access, or change the machine-wide PowerShell execution policy. The installer already runs its own setup script with a temporary execution-policy bypass. Redact passwords, sync tokens, and private addresses before sharing any log output.
 
 Build the installer as described in `WINDOWS_INSTALL.md`. *(Windows parts were not tested here.)*
 
@@ -489,7 +515,7 @@ The detailed steps are in `WINDOWS_INSTALL.md` and `SHOP_PC_SETUP.md`. This is t
 the shortcuts then fail with a file-permission error because the settings file was never written. The reason is always in `C:\ProgramData\WinesPOS\logs\install.log`.
 
 1. Build the installer: `powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -Version 1.0.0`.
-2. On the server PC, run the installer as administrator and choose **Shop server PC**. Enter the shop name, the manager's login, the manager's password (10+ characters), and, if a second till will connect, the PC's fixed shop-network address (for example `192.168.1.10`; fix it in the router first).
+2. On the server PC, run the installer as administrator and choose **Shop server PC**. Use the PowerShell launch command in Part B2 if needed. Enter the shop name, the manager's login, the manager's password (10+ characters), and, if a second till will connect, the PC's fixed shop-network address (for example `192.168.1.10`; fix it in the router first).
 3. It creates the settings file, the database and tables, the manager, the **WinesPOS Server** task (starts at boot), the nightly **WinesPOS Backup** at 23:00, and the desktop shortcuts **POS (Cashier)**, **Manager** and **Stock Receiving**.
 4. Second till: run the installer on that PC, choose **Till PC**, type `http://192.168.1.10:8000` (your server's address).
 5. Check each PC: `powershell -ExecutionPolicy Bypass -File "C:\Program Files\WinesPOS\scripts\verify_install.ps1"` should end with *All checks passed*. Then work through `UAT_CHECKLIST.md`.
@@ -531,7 +557,7 @@ That stops new copies but **does not remove them from history**. To remove them 
 | What you see | Cause and fix |
 |---|---|
 | Installer: *"could not be set up"*, log says *PostgreSQL is not installed* | Part C: install PostgreSQL 16, then run the installer again (safe to repeat). |
-| App window: *Permission denied ... winespos.env* | The Windows setup step stopped before writing the file. Read `install.log`, fix the cause, run the installer again. |
+| Installer or app: *Permission denied* | Run the installer as administrator using the Part B2 PowerShell command. If setup itself fails, inspect `C:\ProgramData\WinesPOS\logs\install.log`; if the app cannot read `winespos-client.env`, rerun the installer elevated to repair its permissions. |
 | Browser: **400 Bad Request** | The address is not in `DJANGO_ALLOWED_HOSTS`. Use exactly the domain from `.env`. |
 | Signing in gives **403 Forbidden** | The address is missing from `DJANGO_CSRF_TRUSTED_ORIGINS` (it needs `https://`), or `ONLINE_SERVER_HTTPS=true` while you are on plain `http`. |
 | **502 Bad Gateway** from Caddy | The program is not running: `sudo systemctl status winespos`, then `sudo journalctl -u winespos -n 60`. |

@@ -17,7 +17,21 @@ PyInstaller (`dist\WinesPOS\`) and builds `dist\installer\WinesPOS-Setup-1.0.0.e
 *Known:* 18 tests in the code you gave me fail for reasons unrelated to installing (see `PHASE6_NOTES.md`), so use `-SkipTests` until those are decided, or the build stops.
 
 ## 2. Install the server PC (the one that holds the data)
-Run the installer as administrator and answer:
+The installer requires administrator approval to create its protected settings, scheduled tasks, and (on a server PC) firewall rule. If needed, launch the most recently modified matching installer in Downloads from PowerShell:
+
+```powershell
+$downloads = Join-Path $env:USERPROFILE 'Downloads'
+$installer = Get-ChildItem -LiteralPath $downloads -Filter 'WinesPOS-Setup-*.exe' -File |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 1
+if (-not $installer) { throw "No WinesPOS installer was found in $downloads" }
+Write-Host "Launching $($installer.Name)"
+Start-Process -FilePath $installer.FullName -Verb RunAs -Wait
+```
+
+Windows will show UAC. Choose **Yes**, or provide credentials for a local administrator. A standard user cannot silently authorize elevation; contact the PC owner/IT administrator if no admin account is available.
+
+Then answer:
 1. **Shop server PC**.
 2. Shop name, manager login name, and (only if a second till will connect) this PC's shop-network address, e.g. `192.168.1.10`. Give the PC a fixed address in the router first.
 3. A manager password (10+ characters). **PostgreSQL password:** leave empty if the installer should install PostgreSQL itself (a bundled installer is needed); otherwise type your existing `postgres` password.
@@ -78,7 +92,7 @@ Settings > Apps > Wines & Spirits POS. It removes the program, the tasks and the
 ## Problems
 | Symptom | Look at |
 |---|---|
-| Installer says the PC could not be set up | `C:\ProgramData\WinesPOS\logs\install.log`; setup stops instead of reporting success. Resolve the cause before retrying. Online restoration replaces active local data only after confirmation, and retains a pre-restore backup, the prior database and media. |
+| Installer says the PC could not be set up or reports permission denied | Run elevated as above, then inspect `C:\ProgramData\WinesPOS\logs\install.log`. Setup stops instead of reporting success. Resolve the logged cause before retrying. Online restoration replaces active local data only after confirmation, and retains a pre-restore backup, the prior database and media. |
 | POS window says it cannot reach the server | Is the server PC on? On it: `Get-ScheduledTask "WinesPOS Server"`; `logs\server.log`. On a till: is the address right, is the PC on the same network, is the firewall rule there |
 | Anything feels wrong | Administrator prompt: `WinesPOSAdmin.exe manage selfcheck` |
 | Forgot the manager password | Administrator prompt: `WinesPOSAdmin.exe manage changepassword <login>` |
