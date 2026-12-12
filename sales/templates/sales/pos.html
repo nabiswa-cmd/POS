@@ -1444,7 +1444,7 @@ body.sidebar-open .menu-trigger span:nth-child(3){transform:translateY(-7px) rot
       '<img class="logo" alt="" src="' + location.origin + LOGO_PRINT + '"><pre>' + esc(r.lines.join("\n")) + "</pre>" + (r.qr_svg || "") + "</body></html>";
     var f = $("printframe"); f.onload = function () { f.onload = null; try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { say("The printer did not start.", "err"); } focusScan(); };
     f.srcdoc = html;
-    say(done, "ok");
+    say(r.desktop_print ? "Sending receipt to the local printer..." : done, "ok");
   }
   function printSale(id, dup) {
     var call = dup ? api("POST", "/api/sales/receipt/" + id + "/reprint/", {}) : api("GET", "/api/sales/receipt/" + id + "/");

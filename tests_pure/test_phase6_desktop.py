@@ -105,6 +105,19 @@ class PrintSignalTests(unittest.TestCase):
 
         self.assertEqual(requests, [None, frame])
 
+    def test_receipt_print_tracker_ignores_duplicate_and_stale_requests(self):
+        tracker = launcher.ReceiptPrintRequestTracker()
+        first = tracker.begin()
+        self.assertIsNotNone(first)
+        self.assertIsNone(tracker.begin())
+        self.assertTrue(tracker.finish(first))
+
+        second = tracker.begin()
+        self.assertNotEqual(first, second)
+        self.assertFalse(tracker.finish(first))
+        self.assertTrue(tracker.is_active(second))
+        self.assertTrue(tracker.finish(second))
+
 
 class PrinterStatusTests(unittest.TestCase):
     def test_printer_status_distinguishes_unconfigured_offline_and_driver_reported_states(self):

@@ -270,6 +270,7 @@ class ReceiptAsTheScreenUsesItTests(ScreenCase):
         with patch.dict("os.environ", {"WINESPOS_RECEIPT_PRINTER": ""}):
             response = self.c.get(f"/api/sales/receipt/{done['sale_id']}/").json()
         self.assertTrue(response["ok"])
+        self.assertFalse(response["desktop_print"])
         self.assertNotIn("print_job_id", response)
         self.assertFalse(ReceiptPrintJob.objects.exists())
 
@@ -286,6 +287,7 @@ class ReceiptAsTheScreenUsesItTests(ScreenCase):
             f"/api/sales/receipt/{direct_sale['sale_id']}/",
             HTTP_X_WINESPOS_CLIENT="desktop",
         ).json()
+        self.assertTrue(direct_response["desktop_print"])
         self.assertNotIn("print_job_id", direct_response)
         self.assertFalse(ReceiptPrintJob.objects.filter(sale_id=direct_sale["sale_id"]).exists())
         printer_response = self.c.get(

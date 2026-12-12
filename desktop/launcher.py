@@ -45,6 +45,28 @@ def connect_print_handlers(view, handler):
     view.printRequestedByFrame.connect(lambda frame: handler(frame))
 
 
+class ReceiptPrintRequestTracker:
+    def __init__(self):
+        self._next_id = 0
+        self._active_id = None
+
+    def begin(self):
+        if self._active_id is not None:
+            return None
+        self._next_id += 1
+        self._active_id = self._next_id
+        return self._active_id
+
+    def is_active(self, request_id):
+        return self._active_id == request_id
+
+    def finish(self, request_id):
+        if not self.is_active(request_id):
+            return False
+        self._active_id = None
+        return True
+
+
 def rasterize_receipt_pdf(pdf_data, width_px, height_px, resolution=203):
     from PySide6.QtCore import QBuffer, QIODevice, QPoint, QSize
     from PySide6.QtGui import QColor, QImage, QPainter
@@ -140,6 +162,7 @@ def send_receipt_pages_to_printer(pages, printer_name, resolution=203):
 
     printer = QPrinter(QPrinter.PrinterMode.HighResolution)
     printer.setPrinterName(printer_name)
+    printer.setDocName("WinesPOS local receipt")
     printer.setResolution(resolution)
     if printer_info.supportsCustomPageSizes():
         width_mm = pages[0].width() * 25.4 / resolution
@@ -242,7 +265,7 @@ def main(argv=None):
                 self._lock_shortcut = QShortcut(QKeySequence("Ctrl+Alt+L"), self)
                 self._lock_shortcut.activated.connect(self._request_lock)
             self._printer = None
-            self._receipt_print_pending = False
+            self._receipt_print_requests = ReceiptPrintRequestTracker()
             self._local_printer_name = os.environ.get("WINESPOS_RECEIPT_PRINTER", "").strip()
             connect_print_handlers(self.view, self.print_requested)
             self.view.printFinished.connect(self._print_finished)
@@ -304,44 +327,70 @@ def main(argv=None):
                 )
 
         def _receipt_frame_print_requested(self, frame):
-            if self._receipt_print_pending:
-                QMessageBox.information(self, TITLES[args.mode], "A receipt is already being sent to the printer.")
+            request_id = self._receipt_print_requests.begin()
+            if request_id is None:
                 return
-            self._receipt_print_pending = True
+            QTimer.singleShot(
+                45000,
+                lambda: self._receipt_print_timeout(request_id),
+            )
             script = (
                 "JSON.stringify({width:getComputedStyle(document.body).width,"
                 "height:Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)})"
             )
-            frame.runJavaScript(script, lambda raw: self._receipt_frame_captured(frame, raw))
+            try:
+                frame.runJavaScript(
+                    script,
+                    lambda raw: self._receipt_frame_captured(request_id, frame, raw),
+                )
+            except RuntimeError as exc:
+                self._finish_receipt_print(request_id, False, f"Could not read the receipt from the POS screen: {exc}")
 
-        def _receipt_frame_captured(self, frame, raw):
+        def _receipt_frame_captured(self, request_id, frame, raw):
+            if not self._is_receipt_print_active(request_id):
+                return
             try:
                 details = json.loads(raw)
                 width_px = float(details["width"].removesuffix("px"))
                 height_px = float(details["height"])
             except (TypeError, ValueError, KeyError, AttributeError):
-                self._finish_receipt_print(False, "Could not read the receipt from the POS screen.")
+                self._finish_receipt_print(request_id, False, "Could not read the receipt from the POS screen.")
                 return
             if width_px <= 0 or height_px <= 0:
-                self._finish_receipt_print(False, "The receipt content or paper size is invalid.")
+                self._finish_receipt_print(request_id, False, "The receipt content or paper size is invalid.")
                 return
-            frame.printToPdf(lambda pdf_data: self._receipt_pdf_captured(pdf_data, width_px, height_px))
+            try:
+                frame.printToPdf(
+                    lambda pdf_data: self._receipt_pdf_captured(request_id, pdf_data, width_px, height_px)
+                )
+            except RuntimeError as exc:
+                self._finish_receipt_print(request_id, False, f"Could not prepare the receipt for printing: {exc}")
 
-        def _receipt_pdf_captured(self, pdf_data, width_px, height_px):
+        def _receipt_pdf_captured(self, request_id, pdf_data, width_px, height_px):
+            if not self._is_receipt_print_active(request_id):
+                return
             if not pdf_data:
-                self._finish_receipt_print(False, "The POS screen could not prepare the receipt for printing.")
+                self._finish_receipt_print(request_id, False, "The POS screen could not prepare the receipt for printing.")
                 return
-            self.view.page().runJavaScript(
-                "fetch('/api/receipt/printer/', {credentials:'same-origin', cache:'no-store'})"
-                ".then(function(r){return r.ok?r.json():Promise.reject();})"
-                ".then(function(d){return d.printer_name;}).catch(function(){return null;})",
-                lambda printer_name: self._prepare_receipt_print(pdf_data, width_px, height_px, printer_name),
-            )
+            try:
+                self.view.page().runJavaScript(
+                    "fetch('/api/receipt/printer/', {credentials:'same-origin', cache:'no-store'})"
+                    ".then(function(r){return r.ok?r.json():Promise.reject();})"
+                    ".then(function(d){return d.printer_name;}).catch(function(){return null;})",
+                    lambda printer_name: self._prepare_receipt_print(
+                        request_id, pdf_data, width_px, height_px, printer_name
+                    ),
+                )
+            except RuntimeError as exc:
+                self._finish_receipt_print(request_id, False, f"Could not read the printer setting: {exc}")
 
-        def _prepare_receipt_print(self, pdf_data, width_px, height_px, printer_name):
-            printer_name = self._local_printer_name or printer_name
+        def _prepare_receipt_print(self, request_id, pdf_data, width_px, height_px, printer_name):
+            if not self._is_receipt_print_active(request_id):
+                return
+            printer_name = printer_name or self._local_printer_name
             if not printer_name:
                 self._finish_receipt_print(
+                    request_id,
                     False,
                     "No receipt printer is assigned to this till. Check Manager > Printers & scanners.",
                 )
@@ -349,16 +398,24 @@ def main(argv=None):
             try:
                 pages = rasterize_receipt_pdf(pdf_data, width_px, height_px)
                 send_receipt_pages_to_printer(pages, printer_name)
-            except (RuntimeError, ValueError) as exc:
-                self._finish_receipt_print(False, str(exc))
+            except (OSError, RuntimeError, TypeError, ValueError) as exc:
+                self._finish_receipt_print(request_id, False, str(exc))
                 return
-            self._finish_receipt_print(True, "Receipt handed to the Windows printer queue.")
+            self._finish_receipt_print(request_id, True, "Receipt handed to the Windows printer queue.")
+
+        def _is_receipt_print_active(self, request_id):
+            return self._receipt_print_requests.is_active(request_id)
+
+        def _receipt_print_timeout(self, request_id):
+            if self._is_receipt_print_active(request_id):
+                self._finish_receipt_print(
+                    request_id,
+                    False,
+                    "Receipt preparation timed out before it reached Windows. Please retry; if it repeats, close and reopen POS.",
+                )
 
         def _check_printer_status(self, loaded=True):
             if args.mode != "pos" or not loaded:
-                return
-            if self._local_printer_name:
-                self._publish_printer_status()
                 return
             self.view.page().runJavaScript(
                 "fetch('/api/receipt/printer/', {credentials:'same-origin', cache:'no-store'})"
@@ -381,8 +438,9 @@ def main(argv=None):
                 f"{{detail:{{state:{json.dumps(status)}}}}}));"
             )
 
-        def _finish_receipt_print(self, succeeded, message):
-            self._receipt_print_pending = False
+        def _finish_receipt_print(self, request_id, succeeded, message):
+            if not self._receipt_print_requests.finish(request_id):
+                return
             self.view.page().runJavaScript(
                 "window.dispatchEvent(new CustomEvent('winespos-print-result', "
                 f"{{detail:{{success:{'true' if succeeded else 'false'},message:{json.dumps(message)}}}}}));"
@@ -391,7 +449,7 @@ def main(argv=None):
                 QMessageBox.warning(self, TITLES[args.mode], message)
 
         def _print_with_settings(self, printer_name):
-            printer_name = self._local_printer_name or printer_name
+            printer_name = printer_name or self._local_printer_name
             if printer_name is None:
                 QMessageBox.warning(self, TITLES[args.mode], "Could not read the receipt printer setting from the shop server.")
             elif printer_name:

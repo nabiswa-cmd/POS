@@ -245,7 +245,14 @@ def _receipt_response(request, sale, duplicate, requested_by):
     data, lines = receipt.render(sale, duplicate=duplicate)
     qr = (data.get("etims") or {}).get("qr_text") or ""
     qr_svg = barcodes.qr_svg(qr) if qr else ""
-    response = {"ok": True, "receipt": data, "lines": lines, "paper_mm": data["paper_mm"], "qr_svg": qr_svg}
+    response = {
+        "ok": True,
+        "receipt": data,
+        "lines": lines,
+        "paper_mm": data["paper_mm"],
+        "qr_svg": qr_svg,
+        "desktop_print": request.headers.get("X-WinesPOS-Client") == "desktop",
+    }
     response.update(_queue_receipt_if_needed(
         request, sale, requested_by, {"lines": lines, "paper_mm": data["paper_mm"], "qr_svg": qr_svg}, duplicate,
     ))
