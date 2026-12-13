@@ -64,13 +64,16 @@ preview the results:
 Review the names and barcodes shown. To save the new rows, rerun with the active manager username and `--apply`:
 
 ```powershell
-& 'C:\Program Files\WinesPOS\WinesPOSAdmin.exe' manage import_barcode_list --query 'EVER WINES' --apply --username 'owner'
+& 'C:\Program Files\WinesPOS\WinesPOSAdmin.exe' manage import_barcode_list --query 'EVER WINES' --apply --username 'owner' --fetch-images
 ```
 
 The command fetches only that search page, waits at least ten seconds before its request to honor the site's crawler
 delay, keeps only result names containing `WINES` by default, skips invalid GTINs and barcodes already in the POS,
-and records an audit event. Use `--name-contains TEXT` to change the result-name filter. New products remain inactive
-with zero price and stock; review them in Manager > Products, then set prices and receive stock before activation.
+and records an audit event. `--fetch-images` additionally tries the configured barcode lookup providers and saves
+verified product photos through the POS image pipeline; it is opt-in because configured paid providers may incur
+charges. Existing imported products without photos are also eligible for enrichment. Use `--name-contains TEXT` to
+change the result-name filter. New products remain inactive with zero price and stock; review them in Manager >
+Products, then set prices and receive stock before activation.
 The source does not provide a complete catalog listing through its public sitemap, so this command imports only the
 results for the query you specify; it is not a full-catalog export.
 

@@ -87,6 +87,47 @@ class BarcodeListImportTests(BaseCase):
         self.assertIn("already in POS or duplicate barcode: 1", output)
         self.assertEqual(Product.objects.count(), 1)
 
+    def test_fetch_images_uses_existing_image_pipeline_for_new_products(self):
+        def save_photo(product, image, user):
+            product.image = f"products/{product.pk}.jpg"
+            return product
+
+        with patch("catalog.management.commands.import_barcode_list.services.fetch_external_product_image",
+                   return_value=(object(), "")) as fetch_image, \
+                patch("catalog.management.commands.import_barcode_list.services.save_external_product_image",
+                      side_effect=save_photo) as save_image:
+            output = self.run_import("--apply", "--username", self.manager.username, "--fetch-images")
+
+        self.assertIn("Photos saved: 2/2", output)
+        self.assertEqual(fetch_image.call_count, 2)
+        self.assertEqual(save_image.call_count, 2)
+
+    def test_fetch_images_also_enriches_an_existing_imported_product_without_photo(self):
+        existing = Product.objects.create(
+            name="Existing imported wine", sku="IMPORTED",
+            description="Imported from Barcode List.", active=False,
+        )
+        ProductCode.objects.create(product=existing, code="IMPORTED", kind=ProductCode.KIND_SKU)
+        ProductCode.objects.create(product=existing, code="3017620422003", kind=ProductCode.KIND_BARCODE)
+
+        def save_photo(product, image, user):
+            product.image = f"products/{product.pk}.jpg"
+            return product
+
+        with patch("catalog.management.commands.import_barcode_list.services.fetch_external_product_image",
+                   return_value=(object(), "")) as fetch_image, \
+                patch("catalog.management.commands.import_barcode_list.services.save_external_product_image",
+                      side_effect=save_photo):
+            output = self.run_import("--apply", "--username", self.manager.username, "--fetch-images")
+
+        self.assertIn("Created 1 inactive product(s)", output)
+        self.assertEqual(fetch_image.call_count, 2)
+        self.assertEqual(Product.objects.count(), 2)
+
+    def test_fetch_images_requires_apply(self):
+        with self.assertRaisesMessage(CommandError, "--fetch-images requires --apply"):
+            self.run_import("--fetch-images")
+
     def test_apply_requires_an_active_product_manager(self):
         with self.assertRaisesMessage(CommandError, "allowed to manage products"):
             self.run_import("--apply", "--username", self.cashier.username)

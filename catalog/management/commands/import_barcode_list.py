@@ -1,9 +1,9 @@
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import DatabaseError, transaction
 
 from core import audit
-from catalog import barcode_list, codes, services
+from catalog import barcode_list, codes, external_lookup, services
 from catalog.models import Product, ProductCode
 
 
@@ -18,9 +18,13 @@ class Command(BaseCommand):
         parser.add_argument("--apply", action="store_true", dest="apply_changes",
                             help="Create products; without this option the command only previews.")
         parser.add_argument("--username", help="Active manager username required with --apply.")
+        parser.add_argument("--fetch-images", action="store_true",
+                            help="Fetch missing photos via configured barcode providers; may incur charges.")
 
     def handle(self, *args, **options):
         query = options["query"]
+        if options["fetch_images"] and not options["apply_changes"]:
+            raise CommandError("--fetch-images requires --apply.")
         actor = None
         if options["apply_changes"]:
             if not options["username"]:
@@ -57,14 +61,23 @@ class Command(BaseCommand):
 
         aliases_by_code = {row["barcode"]: set(codes.lookup_candidates(row["barcode"])) for row in candidates}
         all_aliases = set().union(*aliases_by_code.values()) if aliases_by_code else set()
-        existing_codes = set(ProductCode.objects.filter(code__in=all_aliases).values_list("code", flat=True))
+        existing_codes = {
+            entry.code: entry.product
+            for entry in ProductCode.objects.filter(code__in=all_aliases).select_related("product")
+        }
         known_codes = set(existing_codes)
         new_rows = []
         already_present = 0
+        image_targets = {}
         for row in candidates:
             aliases = aliases_by_code[row["barcode"]]
             if aliases & known_codes:
                 already_present += 1
+                existing_product = next(
+                    (existing_codes[alias] for alias in aliases if alias in existing_codes), None)
+                if (existing_product and not existing_product.active and not existing_product.image
+                        and existing_product.description.startswith("Imported from Barcode List.")):
+                    image_targets[existing_product.pk] = (existing_product, row["barcode"])
                 continue
             new_rows.append(row)
             known_codes.update(aliases)
@@ -119,6 +132,27 @@ class Command(BaseCommand):
                          "rating": row["rating"]},
                 )
                 created += 1
+                image_targets[product.pk] = (product, row["barcode"])
+
+        if options["fetch_images"]:
+            images_saved = 0
+            for product, barcode in image_targets.values():
+                warning = ""
+                try:
+                    image, warning = services.fetch_external_product_image(barcode)
+                except external_lookup.ExternalLookupError as exc:
+                    image = None
+                    warning = f"Photo lookup failed: {exc}"
+                if image is not None:
+                    try:
+                        product = services.save_external_product_image(product, image, actor)
+                    except (DatabaseError, OSError) as exc:
+                        warning = f"Photo could not be stored: {exc}"
+                    else:
+                        images_saved += bool(product.image)
+                if warning:
+                    self.stderr.write(self.style.WARNING(f"{barcode}: {warning}"))
+            self.stdout.write(f"Photos saved: {images_saved}/{len(image_targets)}.")
 
         self.stdout.write(self.style.SUCCESS(
             f"Created {created} inactive product(s). Prices and stock were not set."
