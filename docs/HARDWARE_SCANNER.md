@@ -51,6 +51,29 @@ must already be registered against the local product, or be accompanied by a GS1
 **When nothing is found:** a manager or owner sees an "Add this product" link next to the message. It opens the new
 product form with the barcode already filled in, so only the name and price need typing. A cashier is told to ask a manager.
 
+## Import one Barcode List search
+
+If you are authorized to reuse the source data, the server administrator can preview and import one search query from
+[Barcode List](https://barcode-list.com/). On the Windows shop-server PC, open PowerShell as Administrator and first
+preview the results:
+
+```powershell
+& 'C:\Program Files\WinesPOS\WinesPOSAdmin.exe' manage import_barcode_list --query 'EVER WINES'
+```
+
+Review the names and barcodes shown. To save the new rows, rerun with the active manager username and `--apply`:
+
+```powershell
+& 'C:\Program Files\WinesPOS\WinesPOSAdmin.exe' manage import_barcode_list --query 'EVER WINES' --apply --username 'owner'
+```
+
+The command fetches only that search page, waits at least ten seconds before its request to honor the site's crawler
+delay, keeps only result names containing `WINES` by default, skips invalid GTINs and barcodes already in the POS,
+and records an audit event. Use `--name-contains TEXT` to change the result-name filter. New products remain inactive
+with zero price and stock; review them in Manager > Products, then set prices and receive stock before activation.
+The source does not provide a complete catalog listing through its public sitemap, so this command imports only the
+results for the query you specify; it is not a full-catalog export.
+
 **Turning it on** (needs internet on the shop server; saved products keep scanning offline): read the
 [Open Food Facts API documentation](https://openfoodfacts.github.io/openfoodfacts-server/api/), review its reuse
 terms and submit its [API usage form](https://docs.google.com/forms/d/e/1FAIpQLSdIE3D8qvjC_zRJw1W8OmuHhsWJ_NSckiiniAHlfaVwUZCziQ/viewform).
