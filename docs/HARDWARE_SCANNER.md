@@ -77,6 +77,33 @@ Products, then set prices and receive stock before activation.
 The source does not provide a complete catalog listing through its public sitemap, so this command imports only the
 results for the query you specify; it is not a full-catalog export.
 
+## Import a product CSV
+
+For a supplied list of exact product names and barcodes, use a CSV with `name` and `barcode` columns. The beer
+barcode test sheet is available at `catalog/data/beer_barcode_test_sheet.csv`. Preview it first:
+
+```powershell
+& 'C:\Program Files\WinesPOS\WinesPOSAdmin.exe' manage import_product_csv --file 'C:\path\to\beer_barcode_test_sheet.csv'
+```
+
+After reviewing the 52 names and valid GTINs, import them with an active product manager:
+
+```powershell
+& 'C:\Program Files\WinesPOS\WinesPOSAdmin.exe' manage import_product_csv --file 'C:\path\to\beer_barcode_test_sheet.csv' --apply --username 'owner'
+```
+
+On the Ubuntu server, after deploying the command and CSV, use:
+
+```bash
+sudo -u winespos /var/www/winespos/venv/bin/python /var/www/winespos/app/manage.py import_product_csv --file /var/www/winespos/app/catalog/data/beer_barcode_test_sheet.csv
+sudo -u winespos /var/www/winespos/venv/bin/python /var/www/winespos/app/manage.py import_product_csv --file /var/www/winespos/app/catalog/data/beer_barcode_test_sheet.csv --apply --username supervisor
+```
+
+The command skips barcodes already in the POS, records an audit event for each new product, and creates products
+inactive with zero price, stock, and no image. Set prices and receive stock before activation. The sheet notes that
+its entries are scanner references and are not individually GS1-certified; match the barcode and pack size to the
+physical item before using it for sales.
+
 **Turning it on** (needs internet on the shop server; saved products keep scanning offline): read the
 [Open Food Facts API documentation](https://openfoodfacts.github.io/openfoodfacts-server/api/), review its reuse
 terms and submit its [API usage form](https://docs.google.com/forms/d/e/1FAIpQLSdIE3D8qvjC_zRJw1W8OmuHhsWJ_NSckiiniAHlfaVwUZCziQ/viewform).
