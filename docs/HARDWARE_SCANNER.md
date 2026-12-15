@@ -104,6 +104,17 @@ inactive with zero price, stock, and no image. Set prices and receive stock befo
 its entries are scanner references and are not individually GS1-certified; match the barcode and pack size to the
 physical item before using it for sales.
 
+For a clean, newly imported catalogue, set positive buying and selling prices first. Then preview and record ten
+units of opening stock for every product while activating them:
+
+```bash
+sudo -u winespos env DB_NAME=winespos_fresh /var/www/winespos/venv/bin/python /var/www/winespos/app/manage.py activate_and_open_stock --quantity 10
+sudo -u winespos env DB_NAME=winespos_fresh /var/www/winespos/venv/bin/python /var/www/winespos/app/manage.py activate_and_open_stock --quantity 10 --apply --username supervisor
+```
+
+The apply operation is atomic and uses the audited opening-stock service. It refuses to run if any product has
+an existing stock movement, a nonzero stock balance, or a zero buying or selling price.
+
 **Turning it on** (needs internet on the shop server; saved products keep scanning offline): read the
 [Open Food Facts API documentation](https://openfoodfacts.github.io/openfoodfacts-server/api/), review its reuse
 terms and submit its [API usage form](https://docs.google.com/forms/d/e/1FAIpQLSdIE3D8qvjC_zRJw1W8OmuHhsWJ_NSckiiniAHlfaVwUZCziQ/viewform).

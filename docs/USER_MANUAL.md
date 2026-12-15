@@ -202,6 +202,7 @@ Do these once, in this order. The system is set up with the owner account, three
 ### 8.2 Stock
 **Manager > Stock** lists every product with its stock and the **stock value at cost**.
 - **Adjust stock** (open a product): choose **what happened** (Opening stock, Adjustment, Damaged, Expired, Returned to supplier), the quantity **in single units**, a reason and a reference. Damaged, expired and returned **remove** stock; opening stock **adds**. A supervisor's username and password or PIN is needed on the form (the owner needs none).
+- For a clean newly imported catalogue, an administrator can preview and apply `activate_and_open_stock --quantity 10 --apply --username MANAGER` to activate all products and record 10 opening units each. It refuses to run if any product has previous stock movements, nonzero stock, or a zero buying or selling price. The opening-stock cost comes from each product's buying cost; do not run this command again after opening stock is recorded.
 - **Stock history** shows every movement for the product, forever.
 - **Bottles and measures:** shows sealed, opened and empty bottles and the millilitres left. **Record wastage** (spilled, tasting) in ml, taken from opened bottles first.
 
